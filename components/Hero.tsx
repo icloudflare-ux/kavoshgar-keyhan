@@ -23,10 +23,18 @@ const Hero: React.FC = () => {
       solarHeading.current?.focus({ preventScroll: true });
     }
   }, [showSolarSystem]);
+  useEffect(() => {
+    const open = () => {
+      setShowSolarSystem(true);
+      document.getElementById('interactive-solar-system')?.scrollIntoView({behavior: 'smooth', block:'start'});
+    };
+    window.addEventListener('open-sky-view', open);
+    return () => window.removeEventListener('open-sky-view', open);
+  }, []);
   return <>
   <section id="hero" className="observatory-hero" aria-label="ساعت کیهانی و منظومهٔ سیارات">
+    <div className="flight-star-drift" aria-hidden="true" /><div className="flight-probe" aria-hidden="true"><span />✦</div>
     <div className="flight-nebula" aria-hidden="true" />
-    <div className="flight-distant-planet" aria-hidden="true" />
     <div className="flight-horizon" aria-hidden="true" />
     <div className="flight-intro">
       <div className="observatory-kicker"><span/> به رصدخانهٔ خود خوش آمدید</div>

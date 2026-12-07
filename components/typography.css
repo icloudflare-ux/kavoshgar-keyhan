@@ -1,0 +1,13 @@
+/* Locally served Lalezar; OFL license in public/fonts/lalezar/LICENSE. */
+@font-face{font-family:KeyhanLalezar;src:url('../public/fonts/lalezar/lalezar-arabic-400.woff2') format('woff2');font-weight:100 900;font-style:normal;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+08A0-08FF,U+200C-200E,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:KeyhanLalezar;src:url('../public/fonts/lalezar/lalezar-latin-400.woff2') format('woff2');font-weight:100 900;font-style:normal;font-display:swap}
+:root{--font-body:KeyhanLalezar,Tahoma,sans-serif;--font-title:KeyhanLalezar,Tahoma,sans-serif;--font-artistic:KeyhanLalezar,Tahoma,sans-serif;--font-serif:KeyhanLalezar,Tahoma,sans-serif}
+/* The original clock's SVG lettering is intentionally left untouched. */
+body,#root :where(h1,h2,h3,h4,h5,h6,p,a,button,input,textarea,select,option,label,small,strong,em,summary,li,td,th,caption,legend,output,span,div):not(svg *){
+ font-family:KeyhanLalezar,Tahoma,sans-serif!important;
+ letter-spacing:normal;
+}
+.observatory-hero h1{font-weight:400;line-height:1.65;letter-spacing:normal}
+.observatory-hero h1 em{font-weight:400}
+.observatory :where(p,li,label){line-height:1.95}
+input[type="email"],input[type="password"],input[type="tel"],code,pre,kbd{font-family:Tahoma,monospace!important}

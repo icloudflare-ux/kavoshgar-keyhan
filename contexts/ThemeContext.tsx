@@ -98,14 +98,17 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const toggleBaseTheme = useCallback(() => {
     setIsRippling(true);
     const rippleTimeout = setTimeout(() => setIsRippling(false), 1000); // Duration of ripple animation
-    setBaseTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+    const next = activeBaseTheme === 'dark' ? 'light' : 'dark';
+    setBaseTheme(next);
+    setThemeModeState(mode => mode === 'auto' ? mode : mode.replace(/^(dark|light)/, next) as ThemeMode);
     return () => clearTimeout(rippleTimeout);
-  }, []);
+  }, [activeBaseTheme]);
 
   const setThemeMode = useCallback((mode: ThemeMode) => {
     setIsRippling(true);
     const rippleTimeout = setTimeout(() => setIsRippling(false), 1000);
     setThemeModeState(mode);
+    if (mode !== 'auto') setBaseTheme(mode.startsWith('light') ? 'light' : 'dark');
     return () => clearTimeout(rippleTimeout);
   }, []);
 

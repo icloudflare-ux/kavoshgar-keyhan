@@ -1,0 +1,6 @@
+import {expect,it} from 'vitest';
+import {birthInstant,makePassport,type BirthIdentity} from '../utils/cosmicPassport';
+const input:BirthIdentity={name:'مرتضی',mother:'فخری',date:'1990-04-10',time:'06:00',city:'قم',latitude:'34.64',longitude:'50.88',zone:'Asia/Tehran'};
+it('converts local birth time using historical zone rules',()=>{expect(birthInstant('2024-01-10','06:00','Asia/Tehran').toISOString()).toBe('2024-01-10T02:30:00.000Z');});
+it('rejects invalid dates, missing coordinates, future dates and DST ambiguity',()=>{expect(()=>birthInstant('2024-02-30','12:00','UTC')).toThrow();expect(()=>birthInstant('2024-03-10','02:30','America/New_York')).toThrow();expect(()=>birthInstant('2024-11-03','01:30','America/New_York')).toThrow();expect(()=>makePassport({...input,latitude:''})).toThrow();expect(()=>makePassport({...input,date:'2099-01-01'})).toThrow();});
+it('separates astronomical birth results from name-based tradition',()=>{const a=makePassport(input),b=makePassport({...input,name:'علی'});expect(a.sun).toBe(b.sun);expect(a.moon).toBe(b.moon);expect(a.nameNumber).not.toBe(b.nameNumber);expect(a.light).toBeGreaterThanOrEqual(0);expect(a.light).toBeLessThanOrEqual(100);expect(a.days).toBeGreaterThan(0);});

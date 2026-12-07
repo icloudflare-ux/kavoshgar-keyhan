@@ -39,7 +39,7 @@ const itemVariants: Variants = {
 };
 
 const ThemeSelector: React.FC = () => {
-    const { baseTheme, themeMode, toggleBaseTheme, setThemeMode, season, event } = useTheme();
+    const { baseTheme, themeMode, setThemeMode, season, event } = useTheme();
     const [isOpen, setIsOpen] = useState(false);
 
     const eventNames: Record<string, string> = { nowruz: 'نوروز', yalda: 'یلدا', christmas: 'کریسمس' };
@@ -52,7 +52,7 @@ const ThemeSelector: React.FC = () => {
     const ThemeOptionButton: React.FC<{ theme: FullTheme | 'auto', children: React.ReactNode }> = ({ theme, children }) => (
         <motion.button
             variants={itemVariants}
-            onClick={() => setThemeMode(theme)}
+            onClick={() => { setThemeMode(theme); setIsOpen(false); }}
             className={`w-full text-right px-4 py-2 text-sm rounded-md flex items-center justify-between transition-colors duration-200 font-tanha ${themeMode === theme ? 'bg-[var(--color-accent)]/20 text-[var(--color-accent)] font-bold' : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-hover-bg)]'}`}
         >
             {children}
@@ -61,8 +61,8 @@ const ThemeSelector: React.FC = () => {
     );
 
     return (
-        <div className="relative" onMouseEnter={() => setIsOpen(true)} onMouseLeave={() => setIsOpen(false)}>
-            <button onClick={toggleBaseTheme} className="p-2 rounded-full text-[var(--color-text-secondary)] hover:text-[var(--color-accent)] hover:bg-[var(--color-hover-bg)] transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500/80 focus:ring-offset-slate-900" aria-label="تغییر تم">
+        <div className="relative" onKeyDown={e => { if(e.key === 'Escape') setIsOpen(false); }}>
+            <button onClick={() => setIsOpen(value => !value)} aria-expanded={isOpen} title="انتخاب ظاهر و فصل" className="p-2 rounded-full text-[var(--color-text-secondary)] hover:text-[var(--color-accent)] hover:bg-[var(--color-hover-bg)] transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500/80 focus:ring-offset-slate-900" aria-label="تغییر تم">
                 <ThemeSwitcherIcon theme={baseTheme} />
             </button>
             <AnimatePresence>
@@ -74,6 +74,7 @@ const ThemeSelector: React.FC = () => {
                     <motion.div variants={itemVariants} className="px-4 py-2 border-b mb-2" style={{ borderColor: 'var(--color-border)'}}>
                         <p className="text-sm font-bold text-[var(--color-text-primary)]">حالت: {baseThemeName} ({activeIcon} {activeModeName})</p>
                     </motion.div>
+                    <ThemeOptionButton theme={`${baseTheme === 'dark' ? 'light' : 'dark'}-${season}`}><span>{baseTheme === 'dark' ? 'حالت روشن' : 'حالت تاریک'}</span></ThemeOptionButton>
                     <ThemeOptionButton theme={'auto'}><span>خودکار</span></ThemeOptionButton>
 
                     {event && (
@@ -129,6 +130,7 @@ const Header: React.FC<HeaderProps> = ({ activeHub, onBackToHubs }) => {
   const handleNavClick = (e: React.MouseEvent<HTMLAnchorElement>, targetId: string) => {
     e.preventDefault();
     setIsNavOpen(false);
+    if (targetId === 'sky') { window.dispatchEvent(new Event('open-sky-view')); return; }
     const element = document.getElementById(targetId);
     if (element) {
       const headerOffset = 120; 
@@ -151,7 +153,8 @@ const Header: React.FC<HeaderProps> = ({ activeHub, onBackToHubs }) => {
         </a>
 
         <nav className="celestial-desktop-nav" aria-label="دسترسی سریع">
-          <a href="#hero" onClick={e => handleNavClick(e, 'hero')}><Orbit size={16}/>رصد آسمان</a>
+          <a href="#cosmic-passport" onClick={e => handleNavClick(e, 'cosmic-passport')}>شناسنامهٔ من</a>
+          <a href="#interactive-solar-system" onClick={e => handleNavClick(e, 'sky')}><Orbit size={16}/>رصد آسمان</a>
           <a href="#topics" onClick={e => handleNavClick(e, 'topics')}><LayoutGrid size={16}/>ابزارها</a>
           <a href="#topics" onClick={e => handleNavClick(e, 'topics')}><BookOpen size={16}/>کتابخانه</a>
         </nav>
@@ -178,8 +181,8 @@ const Header: React.FC<HeaderProps> = ({ activeHub, onBackToHubs }) => {
           
           <ThemeSelector />
 
-          <div className="relative" onMouseEnter={() => setSettingsOpen(true)} onMouseLeave={() => setSettingsOpen(false)}>
-            <button onClick={() => setSettingsOpen(value => !value)} aria-expanded={isSettingsOpen} className="p-2 rounded-full text-[var(--color-text-secondary)] hover:text-[var(--color-accent)] hover:bg-[var(--color-hover-bg)] transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500/80 focus:ring-offset-slate-900" aria-label="تنظیمات">
+          <div className="relative" onKeyDown={e => { if(e.key === 'Escape') setSettingsOpen(false); }}>
+            <button onClick={() => setSettingsOpen(value => !value)} aria-expanded={isSettingsOpen} className="p-2 rounded-full text-[var(--color-text-secondary)] hover:text-[var(--color-accent)] hover:bg-[var(--color-hover-bg)] transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500/80 focus:ring-offset-slate-900" aria-label="تنظیمات" title="منطقهٔ زمانی و اعلان‌ها">
                <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
             </button>
             <AnimatePresence>
@@ -188,7 +191,7 @@ const Header: React.FC<HeaderProps> = ({ activeHub, onBackToHubs }) => {
                   initial="hidden" animate="visible" exit="hidden" variants={dropdownVariants}
                   className="absolute ltr:right-0 rtl:left-0 mt-2 p-4 w-80 bg-slate-900/70 backdrop-blur-md border border-purple-500/30 rounded-2xl shadow-lg shadow-purple-500/10 z-50"
               >
-                  <div className="space-y-4">
+                  <div className="space-y-4"><h2 className="text-sm font-bold">تنظیمات رصدخانه</h2><p className="text-xs leading-6">منطقهٔ زمانی نمایش ساعت‌ها و ترجیحات اعلان این دستگاه را تنظیم کنید.</p>
                       <motion.div variants={itemVariants}>
                           <label className="block text-sm font-bold text-[var(--color-text-secondary)] mb-2 font-tanha">منطقه زمانی</label>
                           <select value={timeZone} onChange={(e) => setTimeZone(e.target.value)} className="w-full rounded-lg p-2 text-sm border bg-slate-800/80" style={{ color: 'var(--color-text-primary)', borderColor: 'var(--color-border)'}}>

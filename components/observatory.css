@@ -55,3 +55,31 @@ body:has(.observatory){background:#050810!important;background-image:none!import
 @media(max-width:760px){.observatory-hero{display:flex;flex-direction:column;min-height:0;padding:130px 24px 110px;gap:40px;text-align:center}.flight-intro{padding:0}.observatory-kicker{justify-content:center}.observatory-hero h1{font-size:36px;line-height:1.8}.flight-actions,.flight-caption{justify-content:center}.flight-caption{margin-top:25px}.flight-instrument{width:min(100%,440px)}.flight-distant-planet{top:135px;right:7%;width:45px;height:45px;opacity:.45}.flight-bottom{bottom:30px;justify-content:center}.flight-bottom>span:first-child{display:none}.observatory-paths{margin-top:55px;padding-inline:22px}.observatory .celestial-header-main{height:72px!important}.flight-actions a{padding:13px 20px}.observatory-coordinate{font-size:7px;letter-spacing:1.5px}}
 @media(prefers-reduced-motion:reduce){.flight-actions a{transition:none}.flight-primary:hover{transform:none}}
 .flight-actions button.flight-secondary{display:inline-flex;align-items:center;gap:10px;border:0;background:transparent;font:inherit;cursor:pointer;color:#a5b8d0;padding:14px 0}.flight-actions button:focus-visible{outline:2px solid #a8cadc;outline-offset:5px;border-radius:5px}.flight-solar-view{max-width:1200px;margin:60px auto 0;padding:25px;border:1px solid #a8cadc20;border-radius:14px;background:#0a111cd9}.flight-solar-heading{display:flex;align-items:start;justify-content:space-between;gap:20px}.flight-solar-heading span{font:9px monospace;letter-spacing:2px;color:#7996b5}.flight-solar-heading h2{font-size:22px;color:#dce4ed;margin:14px 0;scroll-margin-top:110px}.flight-solar-heading p{font-size:11px;line-height:2;color:#8fa3bb}.flight-solar-heading button{display:flex;align-items:center;gap:8px;background:transparent;border:1px solid #a8cadc30;border-radius:8px;color:#c1d2e6;padding:9px 14px;font-size:11px;cursor:pointer}.flight-solar-heading button:focus-visible{outline:2px solid #a8cadc;outline-offset:4px}@media(max-width:540px){.flight-solar-view{padding:18px 10px;margin:35px 12px 0}.flight-solar-heading h2{font-size:17px}.flight-solar-heading{gap:10px}.flight-solar-heading button{padding:8px}.flight-actions{flex-wrap:wrap}}
+
+/* Theme-aware observatory palette: keep seasonal accents visible in the new skin. */
+html[data-theme*="spring"]{--observatory-accent:#82d8b7;--observatory-tint:#12342f}
+html[data-theme*="summer"]{--observatory-accent:#e8c487;--observatory-tint:#302a1c}
+html[data-theme*="autumn"]{--observatory-accent:#dfa58b;--observatory-tint:#30212a}
+html[data-theme*="winter"]{--observatory-accent:#a3c7ee;--observatory-tint:#152a45}
+html[data-theme*="nowruz"]{--observatory-accent:#7de0b9;--observatory-tint:#12392c}
+html[data-theme*="yalda"]{--observatory-accent:#ed9fb5;--observatory-tint:#35182c}
+html[data-theme*="christmas"]{--observatory-accent:#e3ca8d;--observatory-tint:#14352f}
+.observatory{--color-accent:var(--observatory-accent,#a8cadc);transition:background-color .5s,color .5s}
+.observatory-hero::before{background:radial-gradient(ellipse at 22% 42%,var(--observatory-tint,#152a45),transparent 66%);opacity:.65}
+.observatory .celestial-logo-mark,.observatory .celestial-desktop-nav svg,.observatory-hero h1 em{color:var(--color-accent)}
+.observatory .flight-primary{background:var(--color-accent)}
+.observatory .flight-star-drift{position:absolute;inset:-70px;pointer-events:none;z-index:-1;background-image:radial-gradient(circle,#cee7ff 1px,transparent 1.5px),radial-gradient(circle,#9bbade 1px,transparent 1.5px);background-size:191px 227px,307px 173px;opacity:.3;animation:observatory-drift 42s linear infinite alternate}
+.flight-distant-planet{animation:observatory-float 18s ease-in-out infinite alternate}
+.flight-probe{position:absolute;left:15%;top:22%;color:#b9d9ee;font-size:15px;opacity:.65;pointer-events:none;animation:observatory-probe 28s ease-in-out infinite alternate}
+.flight-probe span{position:absolute;width:70px;height:1px;right:10px;top:50%;background:linear-gradient(90deg,transparent,#a8cadc55)}
+@keyframes observatory-drift{to{transform:translate3d(24px,35px,0)}}
+@keyframes observatory-float{to{transform:translate3d(12px,-17px,0)}}
+@keyframes observatory-probe{to{transform:translate3d(145px,50px,0);opacity:.25}}
+html[data-theme^="light"] body:has(.observatory){background:#e7edf4!important;color:#172a40}
+html[data-theme^="light"] .observatory{background-color:#e7edf4;--color-text-primary:#172a40;--color-text-secondary:#465e75;--color-card-bg:#f3f7fb;--color-border:#526d8c40;--color-accent:#365e7c;color:#172a40}
+html[data-theme^="light"] .observatory .celestial-header{background:#edf3faed!important}
+html[data-theme^="light"] .observatory-hero h1,html[data-theme^="light"] .observatory-section-heading h2{color:#172a40}
+html[data-theme^="light"] .flight-intro>p,html[data-theme^="light"] .observatory-kicker,html[data-theme^="light"] .celestial-desktop-nav a{color:#425b73}
+html[data-theme^="light"] .observatory-path,html[data-theme^="light"] .observatory .workspace,html[data-theme^="light"] .observatory .workspace-card{background:#eff5fb;color:#172a40}
+html[data-theme^="light"] .observatory .relative>div.absolute{background:#edf3faf5;color:#172a40}
+@media(prefers-reduced-motion:reduce){.flight-star-drift,.flight-distant-planet,.flight-probe{animation:none!important}}

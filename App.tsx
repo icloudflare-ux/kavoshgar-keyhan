@@ -9,7 +9,9 @@ import Header from './components/Header';
 import Footer from './components/Footer';
 import Workspace from './components/Workspace';
 import Hero from './components/Hero';
+import CosmicPassport from './components/CosmicPassport';
 import './components/observatory.css';
+import './components/typography.css';
 const CosmicReceipt = lazy(() => import('./components/payment/PaymentConfirmation'));
 const ToastContainer = lazy(() => import('./components/common/ToastContainer'));
 const NotificationManager = lazy(() => import('./components/NotificationManager'));
@@ -25,6 +27,7 @@ const MainApp: React.FC = () => {
       <Header activeHub="hubs" onBackToHubs={() => setWorkspaceKey(key => key + 1)} />
       <main className="mx-auto px-3 sm:px-6 py-6 sm:py-10">
         <Hero />
+        <CosmicPassport />
         <div className="mt-12" id="topics"><Workspace key={workspaceKey} /></div>
       </main>
       <Footer />
