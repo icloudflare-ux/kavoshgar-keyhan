@@ -1,419 +1,66 @@
-
-import React, { useState, useMemo, useEffect, useCallback } from 'react';
-import Card from './common/Card';
-import { useZodiacRulers, useWeeklyRulers, usePlanetDetails } from '../data/rabAlTalehData';
-import { qamarDarAghrabData } from '../data/qamarDarAghrabData';
-import { getJalaliInfo, getGregorianInfo, getIslamicInfo } from '../utils/dateConverter';
-import { useTimeZone } from '../contexts/TimeZoneContext';
-import { ZodiacSignName } from '../types';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { CalendarDays, ChevronLeft, ChevronRight, MapPin, LocateFixed, Download, Sunrise, Sunset, Moon, Sparkles } from 'lucide-react';
+import tzLookup from 'tz-lookup';
+import type { ZodiacSignName } from '../types';
+import { usePlanetDetails, useWeeklyRulers, useZodiacRulers } from '../data/rabAlTalehData';
 import { useZodiacData } from '../data/zodiacData';
-
-type DayStatus = 'special' | 'auspicious' | 'inauspicious' | 'neutral' | 'qamar' | 'none';
-type CalculationMethod = 'constellation' | 'sign';
-
-interface CalendarDay {
-  date: Date;
-  isCurrentMonth: boolean;
-  isToday: boolean;
-  status: DayStatus;
-}
-
-interface MonthlyCalendarProps {
-  calculatedSign: ZodiacSignName | null;
-}
-
-const isQamarDarAghrab = (date: Date, events: { start: string; end: string }[]): boolean => {
-    const dayStartTime = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
-    const dayEndTime = dayStartTime + 24 * 60 * 60 * 1000 - 1;
-
-    for (const event of events) {
-        const startTime = new Date(event.start).getTime();
-        const endTime = new Date(event.end).getTime();
-
-        if (dayStartTime < endTime && dayEndTime > startTime) {
-            return true;
-        }
-    }
-    return false;
-};
-
-
-const PersonalizedAnalysis = ({ analysisData }: { analysisData: any }) => {
-  if (!analysisData) return null;
-
-  return (
-    <div className="mt-12 pt-8 border-t border-slate-700/50 animate-fade-in">
-      <h3 className="text-3xl font-lalezar text-center mb-4 text-indigo-300">
-        🗓️ {`راهنمای ماهانه برای طالع ${analysisData.sign}`}
-      </h3>
-      <p className="text-center text-lg text-gray-400 mb-8 font-tanha">
-        {`کوکب حاکم شما ${analysisData.ruler} است. این راهنما به شما کمک می‌کند تا از انرژی روزهای مختلف ماه بهترین استفاده را ببرید.`}
-      </p>
-
-      <div className="prose prose-lg prose-invert max-w-none font-tanha leading-relaxed space-y-6">
-        {analysisData.dayBreakdown?.map((day: any) => (
-          <div key={day.day} className={`p-4 rounded-lg flex items-start gap-x-4 border-r-4 ${day.borderColor}`}>
-            <span className="text-3xl mt-1">{day.icon}</span>
-            <div>
-              <h4 className={`text-xl font-bold !m-0 ${day.color}`}>{day.day} - {day.status}</h4>
-              <p className="text-gray-300 !mt-2">{day.description}</p>
-            </div>
-          </div>
-        ))}
-      </div>
-      
-      <div className="mt-10 pt-6 border-t border-slate-600/50">
-        <h4 className="text-2xl font-lalezar text-center text-indigo-300 mb-6">{`خلاصه ماه برای طالع ${analysisData.sign}`}</h4>
-        <div className="grid md:grid-cols-2 gap-6 text-lg font-tanha">
-          <div className="bg-slate-800/50 p-4 rounded-lg">
-            <h5 className="font-bold text-green-400 mb-2">{"روزهای سعد"}</h5>
-            <ul className="list-disc list-inside space-y-1 text-gray-200">
-              <li><strong>{"روز حاکم طالع"}:</strong> {analysisData.summary?.primaryAuspicious}</li>
-              {analysisData.summary?.secondaryAuspicious?.map((d:string) => <li key={d}>{d}</li>)}
-            </ul>
-          </div>
-          <div className="bg-slate-800/50 p-4 rounded-lg">
-            <h5 className="font-bold text-red-400 mb-2">{"روزهای نحس"}</h5>
-            <ul className="list-disc list-inside space-y-1 text-gray-200">
-              {analysisData.summary?.inauspicious?.map((d:string) => <li key={d}>{d}</li>)}
-            </ul>
-          </div>
-          <div className="bg-slate-800/50 p-4 rounded-lg md:col-span-2">
-            <h5 className="font-bold text-yellow-400 mb-2">{"روزهای خنثی یا ترکیبی"}</h5>
-            <ul className="list-disc list-inside space-y-1 text-gray-200">
-              {analysisData.summary?.neutral?.map((d:string) => <li key={d}>{d}</li>)}
-            </ul>
-          </div>
-        </div>
-      </div>
+import { civilDate, DEFAULT_OBSERVER, localNoon, solarDay, validObserver, type Observer } from '../utils/planetarySchedule';
+import { lunarSnapshot, lunarTimes, phaseNames } from '../utils/lunarEphemeris';
+import { adjacentMonth, calendarMonth, eventDay, exportMonthICS, monthEvents, scorpioAtNoon, type CalendarSystem } from '../utils/monthlyAstronomy';
+import MoonGlyph from './MoonGlyph';
+import LunarDisc from './LunarDisc';
+import './monthlyCalendar.css';
+function readObserver():Observer{try{const o=JSON.parse(localStorage.getItem('planetary_observer_v1')||'null');if(o&&typeof o.zone==='string'&&typeof o.name==='string'&&validObserver(o))return o;}catch{/* Optional saved preferences. */}return DEFAULT_OBSERVER;}
+export default function MonthlyCalendar({calculatedSign}:{calculatedSign:ZodiacSignName|null}){
+  const [observer,setObserver]=useState(readObserver);
+  const [lat,setLat]=useState(String(observer.latitude)),[lon,setLon]=useState(String(observer.longitude)),[zone,setZone]=useState(observer.zone);
+  const [autoZone,setAutoZone]=useState(true),[locating,setLocating]=useState(false),[error,setError]=useState(''),[status,setStatus]=useState('');
+  const [system,setSystem]=useState<CalendarSystem>('persian');
+  const [now,setNow]=useState(()=>new Date());
+  const [anchor,setAnchor]=useState(()=>civilDate(new Date(),observer.zone));
+  const [selected,setSelected]=useState(()=>civilDate(new Date(),observer.zone));
+  const [showPhases,setShowPhases]=useState(true),[showSeasons,setShowSeasons]=useState(true);
+  const [sign,setSign]=useState<ZodiacSignName|''>(calculatedSign||'');
+  const [qamarMethod,setQamarMethod]=useState<'sign'|'constellation'>('constellation');
+  const alive=useRef(true),request=useRef(0);
+  const weekly=useWeeklyRulers(),rulers=useZodiacRulers(),zodiac=useZodiacData(),planetDetails=usePlanetDetails();
+  useEffect(()=>{if(calculatedSign)setSign(calculatedSign);},[calculatedSign]);
+  useEffect(()=>{alive.current=true;const timer=setInterval(()=>setNow(new Date()),60000);return()=>{alive.current=false;request.current++;clearInterval(timer);};},[]);
+  const today=civilDate(now,observer.zone);
+  const month=useMemo(()=>calendarMonth(anchor,system),[anchor,system]);
+  const events=useMemo(()=>monthEvents(month.start,month.next,observer),[month.start,month.next,observer]);
+  const visibleEvents=events.filter(e=>e.kind==='phase'?showPhases:showSeasons);
+  const cells=useMemo(()=>month.cells.map(cell=>{const instant=localNoon(cell.key,observer.zone);return {...cell,instant,moon:lunarSnapshot(instant,observer)};}),[month,observer]);
+  const selectedInstant=useMemo(()=>localNoon(selected,observer.zone),[selected,observer.zone]);
+  const selectedMoon=useMemo(()=>lunarSnapshot(selectedInstant,observer),[selectedInstant,observer]);
+  const selectedSun=useMemo(()=>solarDay(selected,observer),[selected,observer]);
+  const selectedRise=useMemo(()=>lunarTimes(selected,observer),[selected,observer]);
+  const selectedScorpio=useMemo(()=>scorpioAtNoon(selected,observer),[selected,observer]);
+  const span=useMemo(()=>({start:solarDay(month.start,observer),end:solarDay(month.cells.filter(c=>c.inMonth).slice(-1)[0].key,observer)}),[month,observer]);
+  const dayLength=(s:ReturnType<typeof solarDay>)=>Number.isFinite(s.sunset.getTime()-s.sunrise.getTime())?(s.sunset.getTime()-s.sunrise.getTime())/60000:null;
+  const startLength=dayLength(span.start),endLength=dayLength(span.end);
+  const delta=startLength!==null&&endLength!==null?endLength-startLength:null;
+  const num=(n:number,d=0)=>n.toLocaleString('fa-IR',{maximumFractionDigits:d});
+  const formatted=(day:string,calendar=system,options:Intl.DateTimeFormatOptions={dateStyle:'full'})=>new Intl.DateTimeFormat(`fa-IR-u-ca-${calendar}`,{...options,timeZone:observer.zone}).format(localNoon(day,observer.zone));
+  const formatTime=(date?:Date)=>date&&Number.isFinite(date.getTime())?new Intl.DateTimeFormat('fa-IR',{timeZone:observer.zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(date):'—';
+  const weekday=(new Date(`${selected}T12:00:00Z`).getUTCDay()+1)%7;
+  const ownSign=zodiac.find(z=>z.modern===sign),ownRuler=rulers.find(r=>r.sign===ownSign?.traditional)?.ruler;
+  function apply(o:Observer){if(!validObserver(o)){setError('مختصات یا منطقهٔ زمانی معتبر نیست.');return;}setObserver(o);setLat(String(o.latitude));setLon(String(o.longitude));setZone(o.zone);setError('');setStatus('موقعیت تقویم به‌روز شد.');try{localStorage.setItem('planetary_observer_v1',JSON.stringify(o));}catch{setStatus('تنظیم شد؛ ذخیره‌سازی مرورگر در دسترس نیست.');}}
+  function locate(){if(!navigator.geolocation){setError('موقعیت‌یابی در این مرورگر در دسترس نیست.');return;}setLocating(true);setError('');const id=++request.current;navigator.geolocation.getCurrentPosition(p=>{if(!alive.current||id!==request.current)return;try{apply({latitude:p.coords.latitude,longitude:p.coords.longitude,zone:autoZone?tzLookup(p.coords.latitude,p.coords.longitude):zone,name:'موقعیت دستگاه'});}catch{setError('تشخیص منطقهٔ زمانی ممکن نشد.');}setLocating(false);},()=>{if(!alive.current||id!==request.current)return;setLocating(false);setError('موقعیت دریافت نشد؛ تنظیم قبلی حفظ شد. می‌توانید دستی وارد کنید.');},{timeout:15000,maximumAge:60000,enableHighAccuracy:true});}
+  function move(offset:number){const next=adjacentMonth(month.start,offset,system);setAnchor(next);setSelected(next);}
+  function download(){const text=exportMonthICS(visibleEvents),url=URL.createObjectURL(new Blob([text],{type:'text/calendar;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download=`astronomy-${month.start}.ics`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+  return <section className="astro-calendar" dir="rtl" aria-label="تقویم نجومی ماهانه">
+    <header className="ac-heading"><div><span className="ac-kicker">MONTHLY SKY / تقویم آسمان</span><h2><CalendarDays/> تقویم نجومی ماهانه</h2><p>هر روز، یک قاب از ریتم خورشید و ماه</p></div><div className="ac-place"><MapPin size={15}/><strong>{observer.name}</strong><small dir="ltr">{observer.zone}</small></div></header>
+    <details className="ac-settings"><summary>موقعیت رصد و منطقهٔ زمانی <span>دستی / خودکار</span></summary><form onSubmit={e=>{e.preventDefault();if(!lat.trim()||!lon.trim()){setError('هر دو مختصات را وارد کنید.');return;}try{const latitude=Number(lat),longitude=Number(lon);apply({latitude,longitude,zone:autoZone?tzLookup(latitude,longitude):zone,name:'موقعیت دستی'});}catch{setError('مختصات یا منطقهٔ زمانی نامعتبر است.');}}}>
+      <label>عرض جغرافیایی<input aria-label="عرض جغرافیایی تقویم" type="number" step="any" min="-90" max="90" required dir="ltr" value={lat} disabled={locating} onChange={e=>setLat(e.target.value)}/></label><label>طول جغرافیایی<input aria-label="طول جغرافیایی تقویم" type="number" step="any" min="-180" max="180" required dir="ltr" value={lon} disabled={locating} onChange={e=>setLon(e.target.value)}/></label><label>منطقهٔ زمانی<input aria-label="منطقهٔ زمانی تقویم" dir="ltr" value={zone} disabled={autoZone||locating} onChange={e=>setZone(e.target.value.trim())}/></label><button type="submit" disabled={locating}>اعمال موقعیت</button><label className="ac-check"><input type="checkbox" checked={autoZone} disabled={locating} onChange={e=>setAutoZone(e.target.checked)}/>تشخیص منطقهٔ زمانی از مختصات</label><button type="button" disabled={locating} onClick={locate}><LocateFixed size={15}/>{locating?'در حال دریافت…':'تشخیص موقعیت من'}</button><button type="button" disabled={locating} onClick={()=>apply(DEFAULT_OBSERVER)}>تهران</button></form>{error&&<p role="alert">{error}</p>}{status&&<p role="status">{status}</p>}<p>موقعیت با دیگر ابزارهای رصدی مشترک است. زمان رویدادها به وقت همین منطقه نمایش داده می‌شود؛ تقویم قمری، قراردادی است و تقویم رسمی رؤیت هلال نیست.</p></details>
+    <div className="ac-toolbar"><div className="ac-switch" role="group" aria-label="نوع تقویم"><button type="button" aria-pressed={system==='persian'} onClick={()=>setSystem('persian')}>شمسی</button><button type="button" aria-pressed={system==='gregory'} onClick={()=>setSystem('gregory')}>میلادی</button></div><button type="button" onClick={()=>{setAnchor(today);setSelected(today);}}>امروز</button><button type="button" onClick={download} disabled={!visibleEvents.length}><Download size={14}/> دریافت رویدادها (ICS)</button></div>
+    <div className="ac-month-nav"><button type="button" aria-label="ماه قبل" disabled={month.start<'1900-02-01'} onClick={()=>move(-1)}><ChevronRight/></button><div><h3>{formatted(month.start,system,{month:'long',year:'numeric'})}</h3><p>{formatted(month.start,system==='persian'?'gregory':'persian',{day:'numeric',month:'long'})} تا {formatted(month.cells.filter(c=>c.inMonth).slice(-1)[0].key,system==='persian'?'gregory':'persian',{day:'numeric',month:'long',year:'numeric'})}</p></div><button type="button" aria-label="ماه بعد" disabled={month.next>'2100-12-01'} onClick={()=>move(1)}><ChevronLeft/></button></div>
+    <div className="ac-summary"><div><Moon/><strong>{num(events.filter(e=>e.kind==='phase').length)}</strong><span>فاز اصلی ماه</span></div><div><Sparkles/><strong>{num(events.filter(e=>e.kind==='season').length)}</strong><span>رویداد فصلی</span></div><div><Sunrise/><strong>{delta===null?'—':`${delta>=0?'+':'−'}${num(Math.abs(delta))}`}</strong><span>دقیقه تغییر طول روز در ماه</span></div></div>
+    <div className="ac-workspace"><div className="ac-grid-panel"><div className="ac-weekdays">{weekly.map((w,i)=><span key={w.day} className={i===6?'is-friday':''}>{w.day}</span>)}</div><div className="ac-grid" role="group" aria-label="روزهای ماه">{cells.map(cell=>{const cellEvents=visibleEvents.filter(e=>eventDay(e,observer.zone)===cell.key);return <button type="button" key={cell.key} aria-label={`${formatted(cell.key)}؛ ${phaseNames[cell.moon.index]}${cellEvents.length?'؛ '+cellEvents.map(e=>e.title).join('، '):''}`} aria-pressed={selected===cell.key} aria-current={cell.key===today?'date':undefined} className={`ac-day ${cell.inMonth?'':'outside'} ${cell.key===today?'is-today':''}`} onClick={()=>{setSelected(cell.key);if(!cell.inMonth)setAnchor(cell.key);}}><span className="ac-day-top"><b>{num(cell.day)}</b><MoonGlyph phase={cell.moon.phase} size={22}/></span><small>{formatted(cell.key,system==='persian'?'gregory':'persian',{day:'numeric'})}</small><span className="ac-event-dots">{cellEvents.map(e=><i key={e.id} title={e.title} className={e.kind}/>)}</span>{cellEvents[0]&&<span className="ac-day-event">{cellEvents[0].title}</span>}</button>;})}</div><div className="ac-legend"><span><i className="phase"/> فاز اصلی ماه</span><span><i className="season"/> اعتدال / انقلاب</span><span>کادر روشن: امروز · نقطه‌ها: رویداد دقیق در آن روز</span></div></div>
+      <aside className="ac-day-details" aria-label="جزئیات روز انتخاب‌شده"><span className="ac-kicker">DAY INSPECTOR / جزئیات روز</span><h3>{formatted(selected)}</h3><p className="ac-other-dates">{formatted(selected,'gregory')}<br/>{new Intl.DateTimeFormat('fa-IR-u-ca-islamic-civil',{timeZone:observer.zone,dateStyle:'long'}).format(selectedInstant)} (قمری قراردادی)</p><div className="ac-day-moon"><LunarDisc phase={selectedMoon.phase} label={phaseNames[selectedMoon.index]}/><div><strong>{phaseNames[selectedMoon.index]}</strong><span>{num(selectedMoon.fraction*100,1)}٪ روشن</span><small>فاز در ظهر محلی</small></div></div><dl><div><dt><Sunrise size={14}/> طلوع خورشید</dt><dd>{formatTime(selectedSun.sunrise)}</dd></div><div><dt><Sunset size={14}/> غروب خورشید</dt><dd>{formatTime(selectedSun.sunset)}</dd></div><div><dt>طلوع ماه</dt><dd>{formatTime(selectedRise.rise)}</dd></div><div><dt>غروب ماه</dt><dd>{formatTime(selectedRise.set)}</dd></div><div><dt>طول روز</dt><dd>{dayLength(selectedSun)===null?'—':`${num(Math.floor(Math.round(dayLength(selectedSun)!)/60))} ساعت و ${num(Math.round(dayLength(selectedSun)!)%60)} دقیقه`}</dd></div></dl>{!selectedSun.valid&&<p className="ac-hint">چرخهٔ کامل طلوع–غروب–طلوع در این افق در دسترس نیست؛ امکان روز یا شب قطبی وجود دارد.</p>}{(!selectedRise.rise||!selectedRise.set)&&<p className="ac-hint">خط تیره یعنی رویداد در این روز رخ نمی‌دهد یا برای این افق یافت نشده است.</p>}<div className="ac-selected-events">{events.filter(e=>eventDay(e,observer.zone)===selected).map(e=><p key={e.id}><strong>{e.title}</strong><time>{formatTime(e.time)}</time></p>)}</div></aside>
     </div>
-  );
-};
-
-const CalendarDayCell: React.FC<{ day: CalendarDay, language: string }> = ({ day, language }) => {
-    const jalali = getJalaliInfo(day.date);
-    const gregorian = getGregorianInfo(day.date, language);
-    const islamic = getIslamicInfo(day.date);
-
-    let classes = 'h-28 rounded-lg flex flex-col items-center justify-center p-1.5 relative transition-colors duration-300';
-    
-    if (!day.isCurrentMonth) {
-        classes += ' text-gray-700 bg-slate-800/20';
-    } else {
-        classes += ' text-white';
-        if (day.isToday) classes += ' ring-2 ring-blue-500 z-10';
-
-        switch(day.status) {
-            case 'qamar':
-                classes += ' bg-purple-600/60 hover:bg-purple-500/80 font-bold';
-                break;
-            case 'special':
-                classes += ' bg-amber-600/60 hover:bg-amber-500/80 font-bold';
-                break;
-            case 'auspicious':
-                classes += ' bg-green-600/40 hover:bg-green-500/60';
-                break;
-            case 'inauspicious':
-                classes += ' bg-red-600/40 hover:bg-red-500/60';
-                break;
-            case 'neutral':
-                classes += ' bg-slate-700/50 hover:bg-slate-600/70';
-                break;
-            default:
-                classes += ' bg-slate-800/60 hover:bg-slate-700/80';
-        }
-    }
-
-    const numberColor = day.isCurrentMonth ? 'text-gray-400' : 'text-gray-600';
-    const mainDay = language === 'fa' ? jalali.day : gregorian.day;
-
-    return (
-        <div className={classes}>
-            {day.isCurrentMonth && day.status === 'qamar' && <span className="absolute top-1.5 left-1.5 text-xl opacity-90" role="img" aria-label="قمر در عقرب">🦂</span>}
-            
-            <div className={`absolute top-1.5 right-1.5 text-xs ${numberColor} font-roboto-mono`}>{islamic.day}</div>
-
-            <div className="flex-grow flex flex-col items-center justify-center">
-                <span className="text-4xl font-roboto-mono">{mainDay}</span>
-            </div>
-            
-            <div className={`absolute bottom-1.5 left-1.5 text-xs ${numberColor} font-roboto-mono`}>{language === 'fa' ? gregorian.day : jalali.day}</div>
-        </div>
-    );
-};
-
-const MonthlyCalendar: React.FC<MonthlyCalendarProps> = ({ calculatedSign }) => {
-  const language = 'fa';
-  const { formattedTimeZone } = useTimeZone();
-  const [currentDate, setCurrentDate] = useState(new Date());
-  const [currentTime, setCurrentTime] = useState('');
-  const [selectedSign, setSelectedSign] = useState<ZodiacSignName | ''>('');
-  const [qamarMethod, setQamarMethod] = useState<CalculationMethod>('constellation');
-
-  const zodiacRulers = useZodiacRulers();
-  const weeklyRulers = useWeeklyRulers();
-  const planetDetails = usePlanetDetails();
-  const zodiacData = useZodiacData();
-
-  useEffect(() => {
-    if (calculatedSign) {
-      setSelectedSign(calculatedSign);
-    }
-  }, [calculatedSign]);
-
-  useEffect(() => {
-    const updateTime = () => {
-        const timeStr = new Date().toLocaleTimeString('fa-IR', { 
-            hour: '2-digit', 
-            minute: '2-digit', 
-            timeZone: formattedTimeZone 
-        });
-        setCurrentTime(timeStr);
-    };
-    updateTime();
-    const interval = setInterval(updateTime, 1000);
-    return () => clearInterval(interval);
-  }, [formattedTimeZone]);
-  
-  const userRuler = useMemo(() => {
-    if (!selectedSign) return null;
-    const signData = zodiacData.find(z => z.modern === selectedSign);
-    if (!signData) return null;
-    return zodiacRulers.find(z => z.sign === signData.traditional)?.ruler || null;
-  }, [selectedSign, zodiacRulers, zodiacData]);
-
-  const getDayStatus = useCallback((date: Date): DayStatus => {
-    const events = qamarDarAghrabData[qamarMethod];
-    if (isQamarDarAghrab(date, events)) return 'qamar';
-
-    if (!userRuler) return 'none';
-
-    const dayIndex = (date.getDay() + 1) % 7; 
-    const dayInfo = weeklyRulers[dayIndex];
-    
-    if (dayInfo.ruler === userRuler) return 'special';
-    if (dayInfo.type === 'سعد') return 'auspicious';
-    if (dayInfo.type === 'نحس') return 'inauspicious';
-
-    return 'neutral';
-  }, [userRuler, qamarMethod, weeklyRulers]);
-
-  const personalAnalysis = useMemo(() => {
-    if (!selectedSign) return null;
-
-    const signData = zodiacData.find(z => z.modern === selectedSign);
-    if (!signData) return null;
-
-    const rulerInfo = zodiacRulers.find(z => z.sign === signData.traditional);
-    if (!rulerInfo) return null;
-
-    const userRuler = rulerInfo.ruler;
-
-    const summary = {
-        primaryAuspicious: '',
-        secondaryAuspicious: [] as string[],
-        inauspicious: [] as string[],
-        neutral: [] as string[],
-    };
-
-    const dayBreakdown = weeklyRulers.map(day => {
-        let status, icon, color, borderColor;
-        const dayTitle = `${day.day} (کوکب حاکم: ${day.ruler})`;
-
-        if (day.ruler === userRuler) {
-            status = 'روز ویژه حاکم طالع';
-            icon = '🌟';
-            color = 'text-amber-400';
-            borderColor = 'border-amber-500';
-            summary.primaryAuspicious = dayTitle;
-        } else if (day.type === 'سعد') {
-            status = 'سعد';
-            icon = '✨';
-            color = 'text-green-400';
-            borderColor = 'border-green-500';
-            summary.secondaryAuspicious.push(dayTitle);
-        } else if (day.type === 'نحس') {
-            status = 'نحس';
-            icon = '⚠️';
-            color = 'text-red-400';
-            borderColor = 'border-red-500';
-            summary.inauspicious.push(dayTitle);
-        } else {
-            status = day.type === 'ممتزج' ? 'ممتزج' : 'خنثی';
-            icon = '🔮';
-            color = 'text-cyan-400';
-            borderColor = 'border-cyan-500';
-            summary.neutral.push(dayTitle);
-        }
-        
-        return {
-            ...day,
-            status,
-            icon,
-            color,
-            borderColor,
-            description: planetDetails[day.ruler as keyof typeof planetDetails]?.description || ''
-        };
-    });
-
-    return { sign: signData.traditional, ruler: userRuler, summary, dayBreakdown };
-  }, [selectedSign, zodiacRulers, weeklyRulers, planetDetails, zodiacData]);
-  
-  const calendarGrid = useMemo<CalendarDay[]>(() => {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-
-    const year = currentDate.getFullYear();
-    const month = currentDate.getMonth();
-
-    const firstDayOfMonth = new Date(year, month, 1);
-    const lastDayOfMonth = new Date(year, month + 1, 0);
-
-    const grid: CalendarDay[] = [];
-    
-    const startDayOfWeek = (firstDayOfMonth.getDay() + 1) % 7; 
-
-    for (let i = 0; i < startDayOfWeek; i++) {
-        const date = new Date(firstDayOfMonth);
-        date.setDate(date.getDate() - (startDayOfWeek - i));
-        grid.push({ date, isCurrentMonth: false, isToday: false, status: 'none' });
-    }
-
-    for (let i = 1; i <= lastDayOfMonth.getDate(); i++) {
-        const date = new Date(year, month, i);
-        const isToday = date.getTime() === today.getTime();
-        grid.push({ date, isCurrentMonth: true, isToday, status: getDayStatus(date) });
-    }
-
-    const gridEndOffset = 42 - grid.length;
-    for (let i = 1; i <= gridEndOffset; i++) {
-        const date = new Date(lastDayOfMonth);
-        date.setDate(date.getDate() + i);
-        grid.push({ date, isCurrentMonth: false, isToday: false, status: 'none' });
-    }
-
-    return grid;
-  }, [currentDate, getDayStatus]);
-
-  const changeMonth = (offset: number) => {
-    setCurrentDate(prev => {
-      const newDate = new Date(prev);
-      newDate.setMonth(newDate.getMonth() + offset);
-      return newDate;
-    });
-  };
-
-  const LegendItem: React.FC<{ color?: string; label: string; icon?: string }> = ({ color, label, icon }) => (
-    <div className="flex items-center space-x-2 space-x-reverse">
-        {icon ? <span className="text-lg">{icon}</span> : <span className={`w-5 h-5 rounded-full ${color || ''}`}></span>}
-        <span className="text-sm text-gray-300">{label}</span>
-    </div>
-  );
-
-  const jalaliHeader = getJalaliInfo(currentDate).monthYear;
-  const gregorianHeader = getGregorianInfo(currentDate, language).monthYear;
-  const islamicHeader = getIslamicInfo(currentDate).monthYear;
-  
-  const QamarMethodButton: React.FC<{ value: CalculationMethod; label: string }> = ({ value, label }) => (
-    <button
-        onClick={() => setQamarMethod(value)}
-        className={`w-full py-2 px-3 rounded-lg text-sm font-semibold transition-all duration-300 border-2 ${qamarMethod === value ? 'bg-purple-600 border-purple-500 text-white shadow-md' : 'bg-slate-800/60 border-slate-700 hover:bg-slate-700/80'}`}
-    >
-        {label}
-    </button>
-  );
-
-  return (
-    <section id="monthly-calendar" role="region" aria-labelledby="monthly-calendar-title">
-      <h3 id="monthly-calendar-title" className="text-4xl md:text-5xl font-bold text-center mb-6 font-lalezar tracking-wider bg-gradient-to-r from-cyan-400 to-blue-500 text-transparent bg-clip-text">
-        {"تقویم نجومی ماهانه"}
-      </h3>
-       <p className="text-center text-gray-400 mb-6 max-w-3xl mx-auto font-tanha text-lg leading-relaxed">
-        {"این تقویم به شما کمک می‌کند تا روزهای سعد و نحس ماه را بر اساس طالع شخصی خود و وضعیت قمر در عقرب شناسایی کنید."}
-      </p>
-      
-      <div className="text-center mb-8">
-        <span className="text-xl font-roboto-mono text-cyan-300 font-bold bg-slate-800/50 px-4 py-2 rounded-lg border border-cyan-500/30">
-            {currentTime}
-        </span>
-      </div>
-
-      <Card>
-        <div className="grid md:grid-cols-2 gap-8 mb-8">
-            <div>
-                <label htmlFor="zodiac-select-calendar" className="block text-lg font-tanha text-gray-300 mb-3 text-center md:text-right">
-                {"برج طالع خود را برای تحلیل شخصی انتخاب کنید"}
-                </label>
-                <select
-                id="zodiac-select-calendar"
-                value={selectedSign}
-                onChange={(e) => setSelectedSign(e.target.value as ZodiacSignName | '')}
-                className="bg-slate-800/60 border border-slate-600 text-white text-lg rounded-lg focus:ring-indigo-500 focus:border-indigo-500 block w-full p-3 transition duration-300"
-                >
-                <option value="">{"-- انتخاب کنید --"}</option>
-                {zodiacData.map(z => (
-                    <option key={z.modern} value={z.modern}>{z.traditional}</option>
-                ))}
-                </select>
-            </div>
-             <div>
-                <label className="block text-lg font-tanha text-gray-300 mb-3 text-center md:text-right">
-                  {"روش محاسبه قمر در عقرب"}:
-                </label>
-                 <div className="grid grid-cols-2 gap-4">
-                    <QamarMethodButton value="constellation" label={"بر اساس صورت فلکی"} />
-                    <QamarMethodButton value="sign" label={"بر اساس برج فلکی"} />
-                </div>
-            </div>
-        </div>
-        
-        <div className="flex items-center justify-between mb-6 px-4">
-            <button onClick={() => changeMonth(-1)} className="p-2 rounded-full hover:bg-slate-700 transition-colors" aria-label={"ماه قبل"}>
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg>
-            </button>
-            <div className="text-center font-lalezar text-indigo-300 tracking-wider">
-                <h4 className="text-2xl font-bold">{language === 'fa' ? jalaliHeader : gregorianHeader}</h4>
-                <p className="text-sm text-gray-400 font-sans">{language === 'fa' ? gregorianHeader : jalaliHeader} / {islamicHeader}</p>
-            </div>
-            <button onClick={() => changeMonth(1)} className="p-2 rounded-full hover:bg-slate-700 transition-colors" aria-label={"ماه بعد"}>
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" /></svg>
-            </button>
-        </div>
-
-        <div className="grid grid-cols-7 gap-1 text-center font-semibold text-gray-400 mb-2">
-            
-            {weeklyRulers.map(day => <div key={day.day} className="py-2">{day.day}</div>)}
-        </div>
-
-        <div className="grid grid-cols-7 gap-1">
-            {calendarGrid.map((day, index) => (
-                <CalendarDayCell key={index} day={day} language={language}/>
-            ))}
-        </div>
-
-        <div className="mt-8 pt-6 border-t border-slate-700/50 flex flex-wrap justify-center gap-x-6 gap-y-3">
-            <LegendItem color="ring-2 ring-blue-500" label={"امروز"} />
-            <LegendItem icon="🦂" label={"قمر در عقرب"} />
-            {selectedSign && (
-                <>
-                <LegendItem color="bg-amber-600/60" label={"روز حاکم طالع"} />
-                <LegendItem color="bg-green-600/40" label={"روز سعد"} />
-                <LegendItem color="bg-red-600/40" label={"روز نحس"} />
-                <LegendItem color="bg-slate-700/50" label={"روز خنثی"} />
-                </>
-            )}
-        </div>
-
-        {selectedSign && <PersonalizedAnalysis analysisData={personalAnalysis} />}
-        
-        {!selectedSign && (
-             <div className="text-center mt-8 p-8 bg-slate-800/30 rounded-lg">
-                <p className="text-gray-400 font-tanha text-xl">{"برای دریافت راهنمای شخصی، برج طالع خود را از منوی بالا انتخاب کنید."}</p>
-            </div>
-        )}
-      </Card>
-    </section>
-  );
-};
-
-export default MonthlyCalendar;
+    <section className="ac-agenda"><div className="ac-agenda-title"><h3>رویدادهای نجومی این ماه</h3><label><input type="checkbox" checked={showPhases} onChange={e=>setShowPhases(e.target.checked)}/>فازهای ماه</label><label><input type="checkbox" checked={showSeasons} onChange={e=>setShowSeasons(e.target.checked)}/>فصل‌ها</label></div><div className="ac-agenda-list">{visibleEvents.map(event=><button type="button" key={event.id} onClick={()=>setSelected(eventDay(event,observer.zone))}><span className={event.kind==='phase'?'ac-event-icon':'ac-event-icon season'}>{event.kind==='phase'?['●','◐','○','◑'][event.quarter!]:<Sunrise size={21}/>}</span><div><strong>{event.title}</strong><span>{formatted(eventDay(event,observer.zone),system,{weekday:'long',month:'long',day:'numeric'})}</span></div><time>{formatTime(event.time)}</time><ChevronLeft size={14}/></button>)}{!visibleEvents.length&&<p role="status">رویدادی با فیلترهای فعلی نمایش داده نمی‌شود.</p>}</div></section>
+    <details className="ac-tradition"><summary>راهنمای سنتی روزها و طالع <span>جدا از محاسبات علمی</span></summary><p className="ac-hint">تقسیم روزها به سعد و نحس و نسبت‌دادن آن‌ها به طالع، باور تاریخی است؛ نه پیش‌بینی معتبر یا مبنای تصمیم پزشکی، مالی یا ایمنی.</p><div className="ac-tradition-controls"><label>برج طالع<select value={sign} onChange={e=>setSign(e.target.value as ZodiacSignName|'')}><option value="">انتخاب نشده</option>{zodiac.map(z=><option key={z.modern} value={z.modern}>{z.traditional}</option>)}</select></label><label>تعریف عقرب<select value={qamarMethod} onChange={e=>setQamarMethod(e.target.value as 'sign'|'constellation')}><option value="constellation">صورت فلکی رسمی (IAU)</option><option value="sign">برج اعتدالی ۳۰ درجه‌ای</option></select></label></div><p>ماه در ظهر روز انتخاب‌شده: <strong>{selectedScorpio[qamarMethod]?'در محدودهٔ عقرب':'خارج از محدودهٔ عقرب'}</strong></p><p className="ac-hint">این بررسی برای ظهر محلی است، نه تمام روز یا زمان دقیق ورود و خروج. برج اعتدالی عقرب با صورت فلکی عقرب یکی نیست؛ وضعیت هندسی، اثر سعد یا نحس را اثبات نمی‌کند.</p>{ownRuler&&<p>حاکم سنتی طالع {ownSign?.traditional}: <strong>{ownRuler}</strong> · حاکم روز انتخابی: <strong>{weekly[weekday].ruler}</strong>{weekly[weekday].ruler===ownRuler?' — روز حاکم طالع در این سنت':''}</p>}<div className="ac-tradition-days">{weekly.map(w=><article key={w.day}><strong>{w.day} · {w.ruler}</strong><span>{w.type}{ownRuler===w.ruler?' · حاکم طالع شما':''}</span><p>{planetDetails[w.ruler as keyof typeof planetDetails]?.description}</p></article>)}</div></details>
+    <footer className="ac-footer">فازهای اصلی و رویدادهای فصلی با Astronomy Engine؛ روشنایی و اوقات رصد با SunCalc، همگی محاسبه‌شده و تقریبی. نام فصل‌ها به‌جای نیم‌کره با ماه رویداد آمده‌اند. ارتفاع ناظر صفر و افق هموار فرض شده است. این تقویم، اعلام رؤیت هلال، فهرست گرفتگی‌ها یا تعطیلات رسمی نیست.</footer>
+  </section>;
+}

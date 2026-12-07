@@ -6,7 +6,6 @@ import { TradingDayAnalysis } from '../types';
 import Card from './common/Card';
 import Spinner from './common/Spinner';
 import { useAuth } from '../contexts/AuthContext';
-import BlurPreview from './common/BlurPreview';
 import { getJalaliInfo, getGregorianInfo } from '../utils/dateConverter';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -65,14 +64,15 @@ const DayDetailModal: React.FC<{ dayData: TradingDayAnalysis | null, date: Date,
 };
 
 const TradingAstrologyCalendar: React.FC = () => {
-    const { isPremium } = useAuth();
+    const { user } = useAuth();
+
     const [currentMonth, setCurrentMonth] = useState(new Date());
     const [selectedDay, setSelectedDay] = useState<{ dayData: TradingDayAnalysis, date: Date } | null>(null);
 
     const { data: monthlyData, isLoading, error } = useQuery({
         queryKey: ['tradingAnalysis', currentMonth.getFullYear(), currentMonth.getMonth()],
         queryFn: () => generateTradingAstrologyAnalysisForMonth(currentMonth.getFullYear(), currentMonth.getMonth() + 1),
-        enabled: isPremium,
+        enabled: !!user,
         staleTime: Infinity, // Data for a month doesn't change
     });
     
@@ -118,9 +118,6 @@ const TradingAstrologyCalendar: React.FC = () => {
         });
     };
 
-    if (!isPremium) {
-        return <BlurPreview isLocked={true}><div className="h-96"></div></BlurPreview>;
-    }
 
     return (
         <section id="trading-calendar">

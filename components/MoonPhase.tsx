@@ -1,334 +1,66 @@
-
-import React, { useMemo, useRef, useState, useEffect } from 'react';
-import Card from './common/Card';
-import useUnlockOnScroll from '../hooks/useUnlockOnScroll';
-import { moonPhases, MoonPhaseDetail } from '../data/moonData';
-import { qamarDarAghrabData } from '../data/qamarDarAghrabData';
-import { useTypewriter } from '../hooks/useTypewriter';
-import { motion, AnimatePresence } from 'framer-motion';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Moon, MapPin, LocateFixed, ArrowUpRight, ArrowDownRight, CalendarDays, ChevronLeft, ChevronRight, Telescope, Compass } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Briefcase, TrendingUp, Star, Eye, X, BrainCircuit, Anchor, Hourglass, CircleDollarSign, Trash2, Bed, Leaf, Zap, PenSquare, HandHeart, Wind, Droplets } from 'lucide-react';
-
-// Calculation constants
-const LUNAR_CYCLE_DAYS = 29.530588853;
-const NEW_MOON_REFERENCE_UTC = new Date('2024-01-11T11:57:00Z').getTime();
-
-// Qamar dar Aghrab check
-const isQamarDarAghrabNow = (date: Date): boolean => {
-    const nowTime = date.getTime();
-    // Check both constellation and sign for thoroughness
-    const allEvents = [...qamarDarAghrabData.constellation, ...qamarDarAghrabData.sign];
-    return allEvents.some(event => {
-        const startTime = new Date(event.start).getTime();
-        const endTime = new Date(event.end).getTime();
-        return nowTime >= startTime && nowTime <= endTime;
-    });
-};
-
-// Function to calculate moon phase value (0 to 1)
-const getMoonPhaseValue = (date: Date): number => {
-    const msSinceNewMoon = date.getTime() - NEW_MOON_REFERENCE_UTC;
-    const daysSinceNewMoon = msSinceNewMoon / (1000 * 60 * 60 * 24);
-    const phase = (daysSinceNewMoon % LUNAR_CYCLE_DAYS) / LUNAR_CYCLE_DAYS;
-    return phase < 0 ? 1 + phase : phase;
-};
-
-// Maps a phase value (0-1) to the correct moon phase key
-const getPhaseInfo = (phaseValue: number): MoonPhaseDetail => {
-    if (phaseValue > 0.96875 || phaseValue <= 0.03125) return moonPhases.new_moon;
-    if (phaseValue <= 0.21875) return moonPhases.waxing_crescent;
-    if (phaseValue <= 0.28125) return moonPhases.first_quarter;
-    if (phaseValue <= 0.46875) return moonPhases.waxing_gibbous;
-    if (phaseValue <= 0.53125) return moonPhases.full_moon;
-    if (phaseValue <= 0.71875) return moonPhases.waning_gibbous;
-    if (phaseValue <= 0.78125) return moonPhases.last_quarter;
-    return moonPhases.waning_crescent; // Waning Crescent
-};
-
-
-const MoonVisual: React.FC<{ phaseValue: number; isQamar: boolean; phaseId: string; size?: number }> = ({ phaseValue, isQamar, phaseId, size = 150 }) => {
-    const lightColor = '#f4f4f4';
-    const darkColor = '#1e293b'; 
-
-    const glowColor = useMemo(() => {
-        if (isQamar) return 'rgba(239, 68, 68, 0.5)'; // Red for Qamar dar Aghrab
-        
-        switch (phaseId) {
-            case '3': return 'rgba(0, 210, 255, 0.5)'; // first_quarter (ID: 3)
-            case '5': return 'rgba(255, 255, 255, 0.6)'; // full_moon (ID: 5)
-            case '1': return 'rgba(120, 0, 255, 0.3)'; // new_moon (ID: 1)
-            default: return 'rgba(255, 255, 255, 0.2)'; // Default soft white
-        }
-    }, [isQamar, phaseId]);
-
-    const containerStyle: React.CSSProperties = {
-        position: 'relative',
-        width: `${size}px`,
-        height: `${size}px`,
-        borderRadius: '50%',
-        boxShadow: `0 0 40px 15px ${glowColor}`,
-        transition: 'box-shadow 1.5s ease-in-out',
-        flexShrink: 0,
-    };
-
-    const wrapperStyle: React.CSSProperties = {
-        width: '100%',
-        height: '100%',
-        borderRadius: '50%',
-        overflow: 'hidden',
-        position: 'relative',
-        boxShadow: `0 0 30px rgba(244, 244, 244, 0.3), inset 0 0 10px rgba(0,0,0,0.5)`,
-        background: lightColor,
-        flexShrink: 0,
-    };
-
-    const shadowStyle: React.CSSProperties = {
-        position: 'absolute',
-        top: 0,
-        left: 0,
-        width: '100%',
-        height: '100%',
-        borderRadius: '50%',
-        background: darkColor,
-        transition: 'transform 0.8s cubic-bezier(0.4, 0, 0.2, 1)'
-    };
-    
-    let transformValue = '';
-    if (phaseValue <= 0.5) { // Waxing phase
-        const percentage = (phaseValue / 0.5) * 100;
-        transformValue = `translateX(-${percentage}%)`;
-    } else { // Waning phase
-        const percentage = ((phaseValue - 0.5) / 0.5) * 100;
-        transformValue = `translateX(${100 - percentage}%)`;
-    }
-    shadowStyle.transform = transformValue;
-
-    return (
-        <div style={containerStyle}>
-            <div style={wrapperStyle}>
-                <div style={shadowStyle}></div>
-            </div>
-        </div>
-    );
-};
-
-const InfoCard: React.FC<{ icon: React.ReactNode; titleKey: string; contentKey: string; delay: number }> = ({ icon, titleKey, contentKey, delay }) => {
-    const { t } = useTranslation();
-    const typedContent = useTypewriter(t(contentKey), 20);
-    return (
-        <motion.div 
-            className="bg-slate-800/40 p-4 rounded-lg border-l-4 border-indigo-500/50"
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.5, delay }}
-        >
-            <h5 className="flex items-center text-xl font-lalezar text-indigo-300 mb-2">
-                <span className="ml-2">{icon}</span>
-                {t(titleKey)}
-            </h5>
-            <p className="font-tanha text-gray-300 leading-relaxed text-base min-h-[50px]">{typedContent}</p>
-        </motion.div>
-    );
-};
-
-const ActionCard: React.FC<{ icon: React.ElementType; titleKey: string; actionLabelKey: string; color: string; delay: number }> = ({ icon: Icon, titleKey, actionLabelKey, color, delay }) => {
-    const { t } = useTranslation();
-    return (
-        <motion.div 
-            className={`bg-slate-800/40 p-4 rounded-lg text-center border-t-4 ${color}`}
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay }}
-        >
-            <div className="flex items-center justify-center gap-2 mb-2">
-                <Icon size={20} className="text-gray-300" />
-                <h5 className="text-xl font-lalezar text-gray-300">{t(titleKey)}</h5>
-            </div>
-            <p className="text-2xl font-bold font-tanha text-white">{t(actionLabelKey)}</p>
-        </motion.div>
-    );
-};
-
-const MoonPhaseModal: React.FC<{ phaseInfo: MoonPhaseDetail, onClose: () => void }> = ({ phaseInfo, onClose }) => {
-    const modalRef = useRef<HTMLDivElement>(null);
-    const { t } = useTranslation();
-    const isCurrentlyQamar = useMemo(() => isQamarDarAghrabNow(new Date()), []);
-
-     useEffect(() => {
-        const handleKeyDown = (event: KeyboardEvent) => {
-            if (event.key === 'Escape') onClose();
-        };
-        window.addEventListener('keydown', handleKeyDown);
-        document.body.style.overflow = 'hidden';
-
-        return () => {
-            window.removeEventListener('keydown', handleKeyDown);
-            document.body.style.overflow = 'auto';
-        };
-    }, [onClose]);
-
-    return (
-        <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.3 }}
-            className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4"
-            onClick={onClose}
-        >
-            <motion.div
-                ref={modalRef}
-                initial={{ scale: 0.9, y: 20 }}
-                animate={{ scale: 1, y: 0 }}
-                exit={{ scale: 0.9, y: 20 }}
-                transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-                className="w-full max-w-3xl"
-                onClick={e => e.stopPropagation()}
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="moon-phase-modal-title"
-            >
-                <Card className="max-h-[90vh] overflow-y-auto relative !border-indigo-500/50">
-                    <button onClick={onClose} className="absolute top-4 left-4 text-gray-400 hover:text-white transition-colors z-10" aria-label={t('moonPhase.close')}>
-                        <X size={28} />
-                    </button>
-                    
-                    {/* Header */}
-                    <div className="flex flex-col md:flex-row items-center gap-6 border-b border-slate-700/50 pb-6 mb-6">
-                        <MoonVisual phaseValue={phaseInfo.representativePhaseValue} isQamar={isCurrentlyQamar} phaseId={phaseInfo.id} size={120} />
-                        <div className="text-center md:text-right">
-                            <h3 id="moon-phase-modal-title" className="text-5xl font-lalezar text-white">{t(phaseInfo.nameKey)}</h3>
-                            <p className="text-xl text-gray-400 font-roboto-mono">{phaseInfo.nameEnglish}</p>
-                        </div>
-                    </div>
-                    
-                    {/* Dashboard Content */}
-                    <div className="space-y-6">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            <ActionCard icon={phaseInfo.tradingAction.icon} titleKey="moonPhase.trading" actionLabelKey={phaseInfo.tradingAction.labelKey} color="border-cyan-500" delay={0.1} />
-                            <ActionCard icon={phaseInfo.metaphysicsAction.icon} titleKey="moonPhase.metaphysics" actionLabelKey={phaseInfo.metaphysicsAction.labelKey} color="border-purple-500" delay={0.2} />
-                        </div>
-                        <InfoCard icon={<Briefcase size={20} />} titleKey="moonPhase.whatIs" contentKey={phaseInfo.whatIsKey} delay={0.3} />
-                        <InfoCard icon={<TrendingUp size={20} />} titleKey="moonPhase.application" contentKey={phaseInfo.applicationKey} delay={0.4} />
-                        <InfoCard icon={<Eye size={20} />} titleKey="moonPhase.readingGuide" contentKey={phaseInfo.readingGuideKey} delay={0.5} />
-                        
-                        <motion.div 
-                            className="bg-slate-900/50 p-4 rounded-lg border-2 border-amber-400/50 text-center"
-                            initial={{ opacity: 0, y: 10 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ delay: 0.6 }}
-                        >
-                            <h5 className="flex items-center justify-center text-xl font-lalezar text-amber-300 mb-2">
-                                <Star size={20} className="ml-2" />
-                                {t('moonPhase.mantra')}
-                            </h5>
-                             <p className="font-tanha text-2xl text-amber-200">"{useTypewriter(t(phaseInfo.mantraKey), 50)}"</p>
-                        </motion.div>
-                    </div>
-                </Card>
-            </motion.div>
-        </motion.div>
-    );
-};
-
-const MoonPhase: React.FC = () => {
-    const sectionRef = useRef<HTMLElement>(null);
-    useUnlockOnScroll(sectionRef, 'agricultural_astrology');
-    const { t } = useTranslation();
-    
-    const [isModalOpen, setIsModalOpen] = useState(false);
-    const [selectedPhaseForModal, setSelectedPhaseForModal] = useState<MoonPhaseDetail | null>(null);
-
-    
-    const now = useMemo(() => new Date(), []);
-    const phaseValue = useMemo(() => getMoonPhaseValue(now), [now]);
-    const currentPhaseInfo = useMemo(() => getPhaseInfo(phaseValue), [phaseValue]);
-    const isCurrentlyQamar = useMemo(() => isQamarDarAghrabNow(now), [now]);
-
-    const handleOpenModal = (phase: MoonPhaseDetail) => {
-        setSelectedPhaseForModal(phase);
-        setIsModalOpen(true);
-    };
-
-    const handleCloseModal = () => {
-        setIsModalOpen(false);
-        setSelectedPhaseForModal(null);
-    };
-
-    if (!currentPhaseInfo) {
-        return <Card><p>در حال محاسبه فاز ماه...</p></Card>;
-    }
-    
-    const allPhases = Object.values(moonPhases);
-
-    return (
-        <section id="moon-phase" ref={sectionRef} role="region" aria-labelledby="moon-phase-title">
-            <h3 id="moon-phase-title" className="text-4xl md:text-5xl font-bold text-center mb-12 font-lalezar tracking-wider bg-gradient-to-r from-slate-400 to-sky-300 text-transparent bg-clip-text">
-                {t('moonPhase.currentTitle')}
-            </h3>
-            <Card>
-                <div className="flex flex-col items-center justify-center">
-                     <motion.button 
-                        onClick={() => handleOpenModal(currentPhaseInfo)}
-                        className="group focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-4 focus-visible:ring-offset-slate-900 focus-visible:ring-indigo-500 rounded-lg"
-                        whileHover={{ scale: 1.03 }}
-                        transition={{ type: 'spring', stiffness: 300, damping: 15 }}
-                        aria-label={`${t('moonPhase.modalCta')} ${t(currentPhaseInfo.nameKey)}`}
-                    >
-                        <div className="flex flex-col items-center justify-center text-center">
-                            <MoonVisual phaseValue={phaseValue} isQamar={isCurrentlyQamar} phaseId={currentPhaseInfo.id} />
-                            <h4 className="text-4xl font-lalezar text-white mt-6 flex items-center group-hover:text-indigo-300 transition-colors">
-                                <span className="text-4xl ml-3">{currentPhaseInfo.icon}</span>
-                                {t(currentPhaseInfo.nameKey)}
-                            </h4>
-                        </div>
-                    </motion.button>
-                     <p className="mt-6 text-indigo-300 font-tanha animate-pulse">{t('moonPhase.modalCta')}</p>
-                </div>
-            </Card>
-
-            <div className="mt-20">
-                <h3 className="text-4xl md:text-5xl font-bold text-center mb-12 font-lalezar tracking-wider bg-gradient-to-r from-purple-400 to-fuchsia-500 text-transparent bg-clip-text">
-                    {t('moonPhase.encyclopediaTitle')}
-                </h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-                    {allPhases.map(phase => (
-                        <motion.div
-                            key={phase.id}
-                            onClick={() => handleOpenModal(phase)}
-                            className="bg-slate-800/50 p-6 rounded-xl border border-slate-700/50 cursor-pointer h-full flex flex-col"
-                            whileHover={{ y: -5, borderColor: 'var(--color-accent)' }}
-                        >
-                            <div className="flex items-center gap-4 mb-3">
-                                <span className="text-5xl">{phase.icon}</span>
-                                <h4 className="font-lalezar text-2xl text-white">{t(phase.nameKey)}</h4>
-                            </div>
-                            <p className="font-tanha text-gray-300 leading-relaxed flex-grow">{t(phase.encyclopediaDescriptionKey)}</p>
-                            <div className="flex items-center justify-around mt-4 pt-3 border-t border-slate-700/50">
-                                <div className="flex flex-col items-center text-center text-cyan-400">
-                                    <phase.tradingAction.icon size={24} />
-                                    <span className="text-xs mt-1 font-semibold">{t(phase.tradingAction.labelKey)}</span>
-                                </div>
-                                <div className="flex flex-col items-center text-center text-purple-400">
-                                    <phase.metaphysicsAction.icon size={24} />
-                                    <span className="text-xs mt-1 font-semibold">{t(phase.metaphysicsAction.labelKey)}</span>
-                                </div>
-                            </div>
-                        </motion.div>
-                    ))}
-                </div>
-            </div>
-
-            <AnimatePresence>
-                {isModalOpen && selectedPhaseForModal && (
-                    <MoonPhaseModal 
-                        phaseInfo={selectedPhaseForModal} 
-                        onClose={handleCloseModal}
-                    />
-                )}
-            </AnimatePresence>
-        </section>
-    );
-};
-
-export default MoonPhase;
+import tzLookup from 'tz-lookup';
+import { moonPhases } from '../data/moonData';
+import { qamarDarAghrabData } from '../data/qamarDarAghrabData';
+import { civilDate, DEFAULT_OBSERVER, localNoon, shiftDate, validObserver, type Observer } from '../utils/planetarySchedule';
+import { directionName, lunarSnapshot, lunarTimes, nextLunarPhases, phaseKeys, phaseNames } from '../utils/lunarEphemeris';
+import LunarDisc from './LunarDisc';
+import './moonPhase.css';
+function readObserver():Observer {try{const o=JSON.parse(localStorage.getItem('planetary_observer_v1')||'null');if(o&&typeof o.zone==='string'&&typeof o.name==='string'&&validObserver(o))return o;}catch{/* Optional preferences. */}return DEFAULT_OBSERVER;}
+const science=[
+  'ماه بین زمین و خورشید قرار دارد و بخش روشن آن تقریباً رو به زمین نیست. نزدیکی به ماه نو به‌تنهایی به معنی وقوع خورشیدگرفتگی نیست.',
+  'بخش روشنِ قابل مشاهده رو به افزایش است. دیدن هلال به جدایی زاویه‌ای از خورشید، ارتفاع، شفافیت هوا و افق وابسته است.',
+  'نیمی از قرص ماه روشن دیده می‌شود؛ ماه تقریباً یک‌چهارم چرخهٔ فاز خود را طی کرده است.',
+  'بیش از نیمی از قرص روشن است و روشنایی تا ماه کامل افزایش می‌یابد.',
+  'تقریباً تمام نیم‌کرهٔ رو به زمین روشن است. ماه کامل الزاماً ماه‌گرفتگی ایجاد نمی‌کند.',
+  'پس از ماه کامل، بخش روشن قرص به‌تدریج کاهش می‌یابد.',
+  'نیمی از قرص روشن است و ماه وارد یک‌چهارم پایانی چرخه می‌شود.',
+  'هلال باریک‌تر می‌شود و چرخه به ماه نو نزدیک می‌شود. این هلال معمولاً پیش از طلوع خورشید جست‌وجو می‌شود.',
+];
+export default function MoonPhase(){
+  const {t}=useTranslation();
+  const [observer,setObserver]=useState(readObserver);
+  const [lat,setLat]=useState(String(observer.latitude)),[lon,setLon]=useState(String(observer.longitude)),[zone,setZone]=useState(observer.zone);
+  const [autoZone,setAutoZone]=useState(true),[locating,setLocating]=useState(false);
+  const [error,setError]=useState(''),[status,setStatus]=useState('');
+  const [now,setNow]=useState(()=>new Date()),[date,setDate]=useState('');
+  const [inspect,setInspect]=useState<number|null>(null);
+  const mounted=useRef(true),request=useRef(0);
+  useEffect(()=>{mounted.current=true;const timer=setInterval(()=>setNow(new Date()),30000);return()=>{mounted.current=false;request.current++;clearInterval(timer);};},[]);
+  function apply(o:Observer){if(!validObserver(o)){setError('مختصات یا منطقهٔ زمانی معتبر نیست.');return;}setObserver(o);setLat(String(o.latitude));setLon(String(o.longitude));setZone(o.zone);setError('');setStatus('موقعیت اعمال شد؛ با ساعت سیاره‌ای در همین مرورگر مشترک است.');try{localStorage.setItem('planetary_observer_v1',JSON.stringify(o));}catch{setStatus('موقعیت اعمال شد؛ ذخیره‌سازی مرورگر در دسترس نیست.');}}
+  function locate(){if(!navigator.geolocation){setError('موقعیت‌یابی پشتیبانی نمی‌شود؛ مختصات را دستی وارد کنید.');return;}setLocating(true);setError('');const id=++request.current;
+    navigator.geolocation.getCurrentPosition(p=>{if(!mounted.current||request.current!==id)return;try{apply({latitude:p.coords.latitude,longitude:p.coords.longitude,zone:autoZone?tzLookup(p.coords.latitude,p.coords.longitude):zone,name:'موقعیت دستگاه'});}catch{setError('تشخیص منطقهٔ زمانی ممکن نشد.');}setLocating(false);},()=>{if(!mounted.current||request.current!==id)return;setLocating(false);setError('دسترسی به موقعیت ممکن نشد؛ موقعیت قبلی تغییر نکرد. می‌توانید دستی تنظیم کنید.');},{timeout:15000,maximumAge:60000,enableHighAccuracy:true});}
+  const day=date||civilDate(now,observer.zone);
+  const instant=useMemo(()=>date?localNoon(date,observer.zone):now,[date,observer.zone,now]);
+  const snapshot=useMemo(()=>lunarSnapshot(instant,observer),[instant,observer]);
+  const times=useMemo(()=>lunarTimes(day,observer),[day,observer]);
+  const upcoming=useMemo(()=>nextLunarPhases(instant),[instant]);
+  const forecast=useMemo(()=>Array.from({length:7},(_,i)=>{const dayKey=shiftDate(day,i),moment=localNoon(dayKey,observer.zone);return {day:dayKey,moment,...lunarSnapshot(moment,observer)};}),[day,observer]);
+  const path=useMemo(()=>Array.from({length:25},(_,i)=>{const moment=new Date(instant.getTime()+i*3600000);return {moment,altitude:lunarSnapshot(moment,observer).altitude};}),[instant,observer]);
+  const formatTime=(d?:Date)=>d?new Intl.DateTimeFormat('fa-IR',{timeZone:observer.zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(d):'در این روز رخ نمی‌دهد';
+  const formatDate=(d:Date)=>new Intl.DateTimeFormat('fa-IR',{timeZone:observer.zone,month:'long',day:'numeric',weekday:'short'}).format(d);
+  const number=(value:number,digits=0)=>value.toLocaleString('fa-IR',{maximumFractionDigits:digits});
+  const shown=inspect??snapshot.index,detail=moonPhases[phaseKeys[shown]];
+  const observing=snapshot.altitude<=0?'ماه زیر افق است':snapshot.sunAltitude>=0?'ماه بالای افق است؛ آسمان روز است':snapshot.fraction<.02?'بالای افق؛ نزدیکی به ماه نو، رصد را دشوار می‌کند':'ماه بالای افق و خورشید زیر افق است';
+  const qamarStatus=(events:{start:string;end:string}[])=>{const stamp=instant.getTime(),min=Math.min(...events.map(e=>Date.parse(e.start))),max=Math.max(...events.map(e=>Date.parse(e.end)));if(stamp<min||stamp>max)return 'خارج از پوشش جدول قدیمی؛ نامشخص';return events.some(e=>stamp>=Date.parse(e.start)&&stamp<Date.parse(e.end))?'در بازهٔ درج‌شدهٔ جدول':'بازه‌ای در جدول درج نشده';};
+  return <section className="lunar-panel" dir="rtl" aria-label="رصدخانهٔ وضعیت ماه">
+    <header className="lunar-header"><div><span className="lunar-kicker">LUNAR OBSERVATORY / رصدخانهٔ ماه</span><h2><Moon/> وضعیت ماه</h2><p>از روشنایی قرص تا جایگاه ماه در افق شما</p></div><div className="lunar-place"><MapPin size={15}/><strong>{observer.name}</strong><small dir="ltr">{observer.zone}</small></div></header>
+    <details className="lunar-location"><summary>تنظیم موقعیت و منطقهٔ زمانی <span>هماهنگ با ساعت سیاره‌ای</span></summary><form onSubmit={e=>{e.preventDefault();if(!lat.trim()||!lon.trim()){setError('هر دو مختصات را وارد کنید.');return;}try{const latitude=Number(lat),longitude=Number(lon);apply({latitude,longitude,zone:autoZone?tzLookup(latitude,longitude):zone,name:'موقعیت دستی'});}catch{setError('مختصات یا منطقهٔ زمانی نامعتبر است.');}}}>
+      <label>عرض جغرافیایی<input aria-label="عرض جغرافیایی ماه" type="number" step="any" min="-90" max="90" required dir="ltr" disabled={locating} value={lat} onChange={e=>setLat(e.target.value)}/></label><label>طول جغرافیایی<input aria-label="طول جغرافیایی ماه" type="number" step="any" min="-180" max="180" required dir="ltr" disabled={locating} value={lon} onChange={e=>setLon(e.target.value)}/></label><label>منطقهٔ زمانی<input aria-label="منطقهٔ زمانی ماه" dir="ltr" value={zone} disabled={autoZone||locating} onChange={e=>setZone(e.target.value.trim())}/></label><button type="submit" disabled={locating}>اعمال موقعیت</button>
+      <label className="lunar-check"><input type="checkbox" checked={autoZone} disabled={locating} onChange={e=>setAutoZone(e.target.checked)}/>منطقهٔ زمانی خودکار از مختصات</label><button type="button" onClick={locate} disabled={locating}><LocateFixed size={15}/>{locating?'در حال دریافت…':'تشخیص موقعیت من'}</button><button type="button" disabled={locating} onClick={()=>apply(DEFAULT_OBSERVER)}>تهران</button>
+    </form><p>تغییر موقعیت فقط با اقدام شما انجام می‌شود؛ درصد فاز تقریباً جهانی است، اما افق، طلوع و غروب محلی‌اند.</p>{error&&<p role="alert">{error}</p>}{status&&<p role="status">{status}</p>}</details>
+    <div className="lunar-datebar"><button type="button" aria-label="روز قبل ماه" onClick={()=>setDate(shiftDate(day,-1))}><ChevronRight size={17}/></button><div><strong>{formatDate(instant)}</strong><span>{date?'محاسبه در ظهر محلی روز انتخاب‌شده':`اکنون · ${formatTime(instant)} به وقت محل`}</span></div><button type="button" aria-label="روز بعد ماه" onClick={()=>setDate(shiftDate(day,1))}><ChevronLeft size={17}/></button><label>تاریخ میلادی<input type="date" aria-label="تاریخ وضعیت ماه" value={day} onChange={e=>{if(e.target.value)setDate(e.target.value);}}/></label><button type="button" onClick={()=>setDate('')}>اکنون</button></div>
+    <div className="lunar-hero"><div className="lunar-orbit"><div className="lunar-orbit-ring"/><LunarDisc phase={snapshot.phase} label={`${phaseNames[snapshot.index]}؛ ${number(snapshot.fraction*100,1)} درصد روشن`}/><span>شمالِ ماه بالا · جهت هلال نمایشی</span></div><div className="lunar-summary"><span className="lunar-kicker">{snapshot.waxing?'WAXING / رو به افزایش':'WANING / رو به کاهش'}</span><h3>{phaseNames[snapshot.index]}</h3><div className="lunar-illumination"><strong>{number(snapshot.fraction*100,1)}<small>٪</small></strong><span>از قرص ماه روشن دیده می‌شود</span></div><progress value={snapshot.fraction} max={1} aria-label="درصد روشنایی ماه"/><p>{science[snapshot.index]}</p><div className="lunar-observe"><Telescope size={18}/><span>{observing}</span></div><small>وضعیت هندسی افق؛ تضمین رؤیت نیست. ابر، غبار، موانع و نزدیکی به خورشید مؤثرند.</small></div></div>
+    <div className="lunar-metrics"><div><span>فاصله از مرکز زمین</span><strong>{number(snapshot.distance)} <small>کیلومتر</small></strong></div><div><span>ارتفاع از افق</span><strong dir="ltr">{number(snapshot.altitude,1)}°</strong><small>{snapshot.altitude>0?'بالای افق':'زیر افق'}</small></div><div><span>سمت ماه <Compass size={12}/></span><strong>{directionName(snapshot.azimuth)}</strong><small>{number(snapshot.azimuth,1)} درجه از شمال</small></div><div><span>سن چرخهٔ تقریبی</span><strong>{number(snapshot.ageApprox,1)} <small>روز</small></strong><small>برآورد از فاز، نه تاریخ رؤیت هلال</small></div></div>
+    <div className="lunar-events"><div><ArrowUpRight/><span>طلوع ماه</span><strong>{formatTime(times.rise)}</strong></div><div><ArrowDownRight/><span>غروب ماه</span><strong>{formatTime(times.set)}</strong></div><div><Moon/><span>عبور از نصف‌النهار</span><strong>{formatTime(times.transit)}</strong></div></div>
+    {(times.alwaysUp||times.alwaysDown)&&<p className="lunar-note">{times.alwaysUp?'ماه در تمام این روز بالای افق می‌ماند.':'ماه در تمام این روز زیر افق می‌ماند.'}</p>}
+    <section className="lunar-chart"><h3><Telescope size={17}/> مسیر ارتفاع ماه <small>۲۴ ساعت پس از زمان نمایش‌داده‌شده</small></h3><svg viewBox="0 0 720 225" role="img" aria-label="نمودار ارتفاع ماه در ۲۴ ساعت آینده">{[-90,-60,-30,0,30,60,90].map(alt=><g key={alt}><line x1="35" x2="705" y1={110-alt} y2={110-alt} stroke={alt===0?'#c7af7470':'#accde318'} strokeDasharray={alt===0?'5 5':'0'}/><text x="5" y={114-alt} fill="#829dae" fontSize="9">{alt}°</text></g>)}<polyline points={path.map((p,i)=>`${35+i/24*670},${110-p.altitude}`).join(' ')} fill="none" stroke="#cddde5" strokeWidth="2.5"/>{[0,6,12,18,24].map(i=><text key={i} x={35+i/24*670} y="220" textAnchor="middle" fill="#91acbf" fontSize="9">{formatTime(path[i].moment)}</text>)}</svg></section>
+    <section className="lunar-next"><h3><CalendarDays size={17}/> ایستگاه‌های بعدی چرخه <small>زمان‌های تقریبی به وقت {observer.zone}</small></h3><div>{upcoming.map(event=><article key={event.target}><span>{['●','◐','○','◑'][Math.round(event.target*4)]}</span><strong>{event.name}</strong><time>{formatDate(event.date)}</time><small>{formatTime(event.date)}</small></article>)}</div></section>
+    <section className="lunar-week"><h3>ماه در هفت روز آینده <small>هر روز در ظهر محلی</small></h3><div>{forecast.map(item=><button type="button" key={item.day} onClick={()=>setDate(item.day)}><span>{formatDate(item.moment)}</span><strong>{number(item.fraction*100)}٪</strong><small>{phaseNames[item.index]}</small></button>)}</div></section>
+    <section className="lunar-library"><h3>اطلس فازهای ماه</h3><div className="lunar-phase-tabs">{phaseNames.map((name,i)=><button type="button" aria-pressed={shown===i} key={name} onClick={()=>setInspect(i)}>{name}</button>)}</div><article><span className="lunar-kicker">ASTRONOMY / نجوم</span><h4>{phaseNames[shown]}</h4><p>{science[shown]}</p><button type="button" onClick={()=>setInspect(null)}>بازگشت به فاز زمان انتخاب‌شده</button></article>
+    <details className="lunar-tradition"><summary>روایت‌های تاریخی و نمادین این فاز</summary><p className="lunar-note">مطالب زیر باورهای سنتی‌اند؛ اثر آن‌ها بر سرنوشت، سلامت یا بازار اثبات نشده است و توصیهٔ پزشکی یا مالی نیستند.</p>{[['شرح سنتی',detail.whatIsKey],['کاربرد در روایت‌ها',detail.applicationKey],['عبارت تأملی',detail.mantraKey],['راهنمای سنتی',detail.readingGuideKey],['دانشنامهٔ روایت‌ها',detail.encyclopediaDescriptionKey],['نسبت به بازار در باور سنتی',detail.tradingAction.labelKey],['نمادپردازی سنتی',detail.metaphysicsAction.labelKey]].map(([title,key])=><div key={key}><h4>{title}</h4><p>{t(key)}</p></div>)}<h4>قمر در عقرب — جدول تاریخی موجود</h4><p>برج: {qamarStatus(qamarDarAghrabData.sign)}</p><p>صورت فلکی: {qamarStatus(qamarDarAghrabData.constellation)}</p><small>این بخش محاسبهٔ زنده نیست. برج و صورت فلکی دو تعریف متفاوت‌اند؛ داده‌های قدیمی به تاریخ‌های خارج از پوشش تعمیم داده نمی‌شوند.</small></details></section>
+    <footer className="lunar-note">محاسبات تقریبی با SunCalc؛ تصویر ماه بافت‌دار و جهت روشنایی شماتیک است و چرخش ظاهری در آسمان یا رخ‌گردی را بازسازی نمی‌کند. پیش‌بینی رؤیت شرعی هلال یا گرفتگی‌ها از این پنل قابل استنتاج نیست.</footer>
+  </section>;
+}

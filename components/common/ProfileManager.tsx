@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect} from 'react';
 import Card from './Card';
 import { Profile } from '../../types';
 import { useTalehData } from '../../data/talehSaadNahsData';
@@ -197,6 +197,7 @@ export const useProfiles = () => {
 };
 
 interface ProfileManagerProps {
+  initialProfileId?: string;
   onProfileChange: (profile: Profile | null) => void;
   profiles: Profile[];
   saveProfile: (args: { profileData: Omit<Profile, 'id'>, id?: string }) => Promise<Profile>;
@@ -205,9 +206,9 @@ interface ProfileManagerProps {
   isSaving: boolean;
 }
 
-const ProfileManager: React.FC<ProfileManagerProps> = ({ onProfileChange, profiles, saveProfile, deleteProfile, isLoading, isSaving }) => {
+const ProfileManager: React.FC<ProfileManagerProps> = ({ onProfileChange, profiles, saveProfile, deleteProfile, isLoading, isSaving, initialProfileId }) => {
     const { dayOfBirthData } = useTalehData();
-    const [selectedId, setSelectedId] = useState<string>('new');
+    const [selectedId, setSelectedId] = useState<string>(initialProfileId || 'new');
     const [formData, setFormData] = useState<Omit<Profile, 'id'>>({
         name: '', lastName: '', motherName: '', birthDate: '', birthTime: '', birthCity: '', birthDayOfWeek: ''
     });
@@ -236,7 +237,8 @@ const ProfileManager: React.FC<ProfileManagerProps> = ({ onProfileChange, profil
     };
 
     const handleSave = async () => {
-        if (!formData.name || !formData.lastName || !formData.motherName) {
+        if (isSaving) return;
+        if (!formData.name.trim() || !formData.lastName.trim() || !formData.motherName.trim()) {
             setFormError('نام، نام خانوادگی و نام مادر الزامی است.');
             return;
         }
@@ -311,31 +313,31 @@ const ProfileManager: React.FC<ProfileManagerProps> = ({ onProfileChange, profil
                     <h5 className="font-lalezar text-xl text-center text-indigo-300 pt-2">{selectedId === 'new' ? "فرم پروفایل جدید" : `ویرایش پروفایل ${formData.name} ${formData.lastName}`}</h5>
                     
                     <div className="grid sm:grid-cols-2 gap-4">
-                        <input type="text" name="name" value={formData.name} onChange={handleInputChange} placeholder={"نام"} className={inputClasses} />
-                        <input type="text" name="lastName" value={formData.lastName} onChange={handleInputChange} placeholder={"نام خانوادگی"} className={inputClasses} />
+                        <input type="text" name="name" aria-label="نام" value={formData.name} onChange={handleInputChange} placeholder={"نام"} className={inputClasses} />
+                        <input type="text" name="lastName" aria-label="نام خانوادگی" value={formData.lastName} onChange={handleInputChange} placeholder={"نام خانوادگی"} className={inputClasses} />
                     </div>
-                     <input type="text" name="motherName" value={formData.motherName} onChange={handleInputChange} placeholder={"نام مادر"} className={inputClasses} />
+                     <input type="text" name="motherName" aria-label="نام مادر" value={formData.motherName} onChange={handleInputChange} placeholder={"نام مادر"} className={inputClasses} />
                     <div className="grid sm:grid-cols-2 gap-4">
-                        <input type="text" name="birthDate" value={formData.birthDate} onChange={handleInputChange} placeholder={"تاریخ تولد (مثال: ۱۳۷۰/۰۵/۲۴)"} className={inputClasses} />
-                        <select name="birthDayOfWeek" value={formData.birthDayOfWeek || ''} onChange={handleInputChange} className={inputClasses}>
+                        <input type="text" name="birthDate" aria-label="تاریخ تولد" value={formData.birthDate} onChange={handleInputChange} placeholder={"تاریخ تولد (مثال: ۱۳۷۰/۰۵/۲۴)"} className={inputClasses} />
+                        <select name="birthDayOfWeek" aria-label="روز هفتهٔ تولد" value={formData.birthDayOfWeek || ''} onChange={handleInputChange} className={inputClasses}>
                             <option value="">{"روز هفته تولد (اختیاری)"}</option>
                             {dayOfBirthData.map((day, index) => <option key={day.key} value={index}>{day.day}</option>)}
                         </select>
                     </div>
                     <div className="grid sm:grid-cols-2 gap-4">
-                        <input type="text" name="birthTime" value={formData.birthTime} onChange={handleInputChange} placeholder={"ساعت تولد (مثال: ۱۸:۴۵)"} className={inputClasses} />
-                        <input type="text" name="birthCity" value={formData.birthCity} onChange={handleInputChange} placeholder={"شهر محل تولد"} className={inputClasses} />
+                        <input type="text" name="birthTime" aria-label="ساعت تولد" value={formData.birthTime} onChange={handleInputChange} placeholder={"ساعت تولد (مثال: ۱۸:۴۵)"} className={inputClasses} />
+                        <input type="text" name="birthCity" aria-label="شهر تولد" value={formData.birthCity} onChange={handleInputChange} placeholder={"شهر محل تولد"} className={inputClasses} />
                     </div>
                     <div className="flex pt-2">
                         <button
                             onClick={handleSave}
-                            disabled={!formData.name || !formData.lastName || !formData.motherName || !isFormDirty()}
+                            disabled={isSaving || !formData.name.trim() || !formData.lastName.trim() || !formData.motherName.trim() || !isFormDirty()}
                             className="w-full bg-green-600 hover:bg-green-500 disabled:bg-gray-600/50 text-white font-bold py-2 px-4 rounded-lg transition-all duration-300 focus:ring-2 focus:ring-offset-2 focus:ring-offset-slate-900 focus:ring-green-500"
                         >
                             {selectedId === 'new' ? "ذخیره پروفایل" : "به‌روزرسانی پروفایل"}
                         </button>
                     </div>
-                    {formError && <p className="text-red-400 text-center font-tanha">{formError}</p>}
+                    {formError && <p className="text-red-400 text-center font-tanha" role="alert">{formError}</p>}
                 </div>
             </Card>
         </motion.div>

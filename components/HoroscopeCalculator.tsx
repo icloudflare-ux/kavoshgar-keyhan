@@ -12,8 +12,6 @@ import { calculateAspects } from '../utils/astrology';
 import { useAstrologyEngine } from '../hooks/useAstrologyEngine';
 import { useTypewriter } from '../hooks/useTypewriter';
 import TazhibBorder from './common/TazhibBorder';
-import { useAuth } from '../contexts/AuthContext';
-import BlurPreview from './common/BlurPreview';
 import { usePreciseLocation } from '../hooks/usePreciseLocation';
 import { Star } from 'lucide-react';
 import { motion } from 'framer-motion';
@@ -45,7 +43,6 @@ const HoroscopeCalculator: React.FC<HoroscopeCalculatorProps> = ({ activeProfile
     const [isAnalysisLoading, setIsAnalysisLoading] = useState(false);
     const [formError, setFormError] = useState<string | null>(null);
     const [isSaved, setIsSaved] = useState(false);
-    const { isPremium } = useAuth();
 
     const typedAnalysis = useTypewriter(analysis, 20);
 
@@ -201,7 +198,7 @@ const HoroscopeCalculator: React.FC<HoroscopeCalculatorProps> = ({ activeProfile
                     )}
                     
                     {analysis && (
-                        <BlurPreview isLocked={!isPremium}>
+                        <>
                             <div className="bg-black/40 rounded-lg flex flex-col border border-slate-800">
                                 <TazhibBorder>
                                     <div className="p-6 md:p-8 printable-content">
@@ -226,7 +223,7 @@ const HoroscopeCalculator: React.FC<HoroscopeCalculatorProps> = ({ activeProfile
                                     </div>
                                 </TazhibBorder>
                             </div>
-                        </BlurPreview>
+                        </>
                     )}
                     
                     <div className="text-center mt-6">

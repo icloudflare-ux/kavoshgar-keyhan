@@ -1,0 +1,4 @@
+import type { AccountName } from '../../utils/accountName';
+export default function AccountNameFields({value,onChange,disabled,prefix}:{value:AccountName;onChange:(value:AccountName)=>void;disabled:boolean;prefix:string}){
+ return <div className="auth-name-grid"><div><label htmlFor={`${prefix}-first`}>نام</label><div className="auth-input"><input id={`${prefix}-first`} autoComplete="given-name" value={value.firstName} disabled={disabled} maxLength={60} onChange={e=>onChange({...value,firstName:e.target.value})}/></div></div><div><label htmlFor={`${prefix}-last`}>نام خانوادگی</label><div className="auth-input"><input id={`${prefix}-last`} autoComplete="family-name" value={value.lastName} disabled={disabled} maxLength={60} onChange={e=>onChange({...value,lastName:e.target.value})}/></div></div></div>;
+}

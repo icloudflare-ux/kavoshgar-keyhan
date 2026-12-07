@@ -5,8 +5,6 @@ import Card from './common/Card';
 import Spinner from './common/Spinner';
 import FormattedReading from './common/FormattedReading';
 import ResultActions from './common/ResultActions';
-import { useAuth } from '../contexts/AuthContext';
-import BlurPreview from './common/BlurPreview';
 import { CosmicLibraryContext } from '../contexts/CosmicLibraryContext';
 
 type TimeMode = 'now' | 'past' | 'future';
@@ -25,7 +23,6 @@ const HoraryCalculator: React.FC = () => {
     const [timeMode, setTimeMode] = useState<TimeMode>('now');
     const [customDate, setCustomDate] = useState('');
     const [customTime, setCustomTime] = useState('');
-    const { isPremium } = useAuth();
     const libraryContext = useContext(CosmicLibraryContext);
 
 
@@ -125,7 +122,7 @@ const HoraryCalculator: React.FC = () => {
 
             {answer && (
                  <div className="mt-8 animate-fade-in">
-                    <BlurPreview isLocked={!isPremium}>
+                    <>
                         <div className="bg-black/40 rounded-lg p-6 min-h-[300px] flex flex-col border border-slate-800 printable-content">
                             <p className="font-tanha text-gray-400 mb-4 border-b border-slate-700/50 pb-3"><strong>پرسش شما:</strong> {question}</p>
                             <div className="flex-grow">
@@ -133,7 +130,7 @@ const HoraryCalculator: React.FC = () => {
                             </div>
                             <ResultActions textToCopy={`پرسش: ${question}\n\nپاسخ:\n${answer}`} />
                         </div>
-                    </BlurPreview>
+                    </>
                     <div className="text-center mt-6">
                          <button onClick={() => {setAnswer(''); setQuestion('');}} className="bg-slate-700 hover:bg-slate-600 text-white font-bold py-2 px-6 rounded-lg transition-colors duration-300">{"پرسش جدید"}</button>
                     </div>

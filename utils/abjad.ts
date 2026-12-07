@@ -1,6 +1,6 @@
 
 export const abjadMap: { [key: string]: number } = {
-    'ا': 1, 'أ': 1, 'آ': 1, 'ى': 1,
+    'ا': 1, 'إ': 1, 'ٱ': 1, 'أ': 1, 'آ': 1, 'ى': 1,
     'ب': 2,
     'ج': 3,
     'د': 4,
@@ -10,7 +10,7 @@ export const abjadMap: { [key: string]: number } = {
     'ح': 8,
     'ط': 9,
     'ی': 10, 'ئ': 10, 'ي': 10,
-    'ک': 20,
+    'ک': 20, 'ك': 20,
     'ل': 30,
     'م': 40,
     'ن': 50,
@@ -36,7 +36,7 @@ export const abjadMap: { [key: string]: number } = {
 
 export const calculateAbjad = (str: string): number => {
     let sum = 0;
-    for (const char of str) {
+    for (const char of str.normalize('NFC')) {
         if (abjadMap[char]) {
             sum += abjadMap[char];
         }
@@ -46,7 +46,7 @@ export const calculateAbjad = (str: string): number => {
 
 export const calculateAbjadSaghir = (str: string): number => {
     let sum = 0;
-    for (const char of str) {
+    for (const char of str.normalize('NFC')) {
         if (abjadMap[char]) {
             const kabirValue = abjadMap[char];
             const saghirValue = kabirValue % 9;

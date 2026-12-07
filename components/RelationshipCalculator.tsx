@@ -7,8 +7,6 @@ import { useZodiacRulers } from '../data/rabAlTalehData';
 import { useZodiacData } from '../data/zodiacData';
 import { calculateAbjad } from '../utils/abjad';
 import { generateRelationshipAnalysis } from '../services/geminiService';
-import { useAuth } from '../contexts/AuthContext';
-import BlurPreview from './common/BlurPreview';
 import { CosmicLibraryContext } from '../contexts/CosmicLibraryContext';
 
 interface RelationshipCalculatorProps {
@@ -97,7 +95,6 @@ const RelationshipCalculator: React.FC<RelationshipCalculatorProps> = ({ profile
   const [analysis, setAnalysis] = useState<any | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { isPremium } = useAuth();
   const libraryContext = useContext(CosmicLibraryContext);
 
 
@@ -205,9 +202,9 @@ const RelationshipCalculator: React.FC<RelationshipCalculatorProps> = ({ profile
 
       {analysis && (
         <div className="animate-fade-in">
-          <BlurPreview isLocked={!isPremium}>
+          <>
             <AnalysisResultDisplay analysis={analysis} />
-          </BlurPreview>
+          </>
           <div className="text-center mt-12">
             <button onClick={() => setAnalysis(null)} className="bg-slate-700 hover:bg-slate-600 text-white font-bold py-3 px-8 rounded-lg transition-colors duration-300">{"تحلیل جدید"}</button>
           </div>

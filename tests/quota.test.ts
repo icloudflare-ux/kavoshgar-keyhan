@@ -1,0 +1,12 @@
+import { beforeEach, afterEach, expect, it, vi } from 'vitest';
+import { requireQuota } from '../server/quota';
+import { validAIRequest } from '../server/aiValidation';
+const { rpc, createClient }=vi.hoisted(()=>({rpc:vi.fn(),createClient:vi.fn()}));
+vi.mock('@supabase/supabase-js',()=>({createClient}));
+const response=()=>{const res={status:vi.fn(),json:vi.fn(),setHeader:vi.fn()};res.status.mockReturnValue(res);return res;};
+beforeEach(()=>{vi.clearAllMocks();vi.stubEnv('SUPABASE_URL','https://example.supabase.co');vi.stubEnv('SUPABASE_ANON_KEY','public-test');createClient.mockReturnValue({rpc});});
+afterEach(()=>vi.unstubAllEnvs());
+it('passes the caller token to the atomic quota RPC',async()=>{rpc.mockResolvedValue({data:true,error:null});expect(await requireQuota({headers:{authorization:'Bearer test'}},response(),'gemini')).toBe(true);expect(createClient).toHaveBeenCalledWith(expect.anything(),expect.anything(),expect.objectContaining({global:{headers:{Authorization:'Bearer test'}}}));expect(rpc).toHaveBeenCalledWith('consume_api_quota',{feature_name:'gemini'});});
+it('fails closed on an unavailable migration',async()=>{rpc.mockResolvedValue({data:null,error:{code:'missing-function'}});const res=response();expect(await requireQuota({},res,'gemini')).toBe(false);expect(res.status).toHaveBeenCalledWith(503);});
+it('returns retry information when quota is exhausted',async()=>{rpc.mockResolvedValue({data:false,error:null});const res=response();expect(await requireQuota({},res,'telegram')).toBe(false);expect(res.status).toHaveBeenCalledWith(429);expect(res.setHeader).toHaveBeenCalledWith('Retry-After','3600');});
+it('rejects malformed, excessive and deeply nested AI config before upstream calls',()=>{expect(validAIRequest({contents:'hello',config:{temperature:NaN}})).toBe(false);expect(validAIRequest({contents:'hello',config:{responseMimeType:'text/html'}})).toBe(false);let schema:unknown={type:'STRING'};for(let i=0;i<20;i++)schema={items:schema};expect(validAIRequest({contents:'hello',config:{responseSchema:schema}})).toBe(false);expect(validAIRequest({contents:'hello',config:{responseMimeType:'application/json',responseSchema:{type:'OBJECT'}}})).toBe(true);});

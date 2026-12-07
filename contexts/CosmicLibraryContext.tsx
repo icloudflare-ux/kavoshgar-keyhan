@@ -1,5 +1,6 @@
+import { cosmicLibraryData } from '../data/cosmicLibraryData';
 
-import React, { createContext, useState, useCallback, ReactNode, useEffect, useMemo } from 'react';
+import React, { createContext, useState, useCallback, ReactNode, useMemo } from 'react';
 
 interface CosmicLibraryContextType {
     unlockedChapters: Set<string>;
@@ -7,7 +8,7 @@ interface CosmicLibraryContextType {
 }
 
 const LIBRARY_STORAGE_KEY = 'cosmic_library_unlocked_chapters';
-const DEFAULT_UNLOCKED_CHAPTERS = ['intro', 'babylonians'];
+const DEFAULT_UNLOCKED_CHAPTERS = cosmicLibraryData.map(chapter=>chapter.id);
 
 export const CosmicLibraryContext = createContext<CosmicLibraryContextType | undefined>(undefined);
 

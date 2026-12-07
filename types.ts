@@ -113,6 +113,8 @@ export interface Profile {
 export type SubscriptionTier = 'free' | 'premium';
 
 export interface User {
+  firstName?: string;
+  lastName?: string;
   id: string;
   username: string;
   email: string;

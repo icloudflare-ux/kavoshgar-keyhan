@@ -5,8 +5,6 @@ import Card from './common/Card';
 import Spinner from './common/Spinner';
 import { Profile, Transit, PlanetName } from '../types';
 import { findSignificantTransits } from '../utils/astrology';
-import { useAuth } from '../contexts/AuthContext';
-import BlurPreview from './common/BlurPreview';
 import { CosmicLibraryContext } from '../contexts/CosmicLibraryContext';
 
 const PLANET_INFO: { [key in PlanetName]?: { symbol: string, name: string } } = {
@@ -34,7 +32,6 @@ const TransitTracker: React.FC<TransitTrackerProps> = ({ activeProfile }) => {
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [results, setResults] = useState<ProcessedTransit[] | null>(null);
-    const { isPremium } = useAuth();
     const libraryContext = useContext(CosmicLibraryContext);
 
 
@@ -118,7 +115,7 @@ const TransitTracker: React.FC<TransitTrackerProps> = ({ activeProfile }) => {
             
             {results !== null && (
                  <div className="mt-10 animate-fade-in">
-                    <BlurPreview isLocked={!isPremium}>
+                    <>
                         {results.length === 0 ? (
                             <div className="text-center p-8 bg-slate-800/40 rounded-lg">
                                 <p className="text-green-300 font-tanha text-xl">{"امروز هیچ ترانزیت مهمی (عبور سیاره) برای شما وجود ندارد. آسمان آرام است."}</p>
@@ -146,7 +143,7 @@ const TransitTracker: React.FC<TransitTrackerProps> = ({ activeProfile }) => {
                                 })}
                             </div>
                         )}
-                    </BlurPreview>
+                    </>
                      <div className="text-center mt-10">
                         <button onClick={handleNew} className="bg-slate-700 hover:bg-slate-600 text-white font-bold py-2 px-6 rounded-lg">{"بررسی مجدد"}</button>
                     </div>

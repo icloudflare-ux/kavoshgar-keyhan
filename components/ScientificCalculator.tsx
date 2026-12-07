@@ -7,8 +7,6 @@ import FormattedReading from './common/FormattedReading';
 import ResultActions from './common/ResultActions';
 import { CosmicLibraryContext } from '../contexts/CosmicLibraryContext';
 import useUnlockOnScroll from '../hooks/useUnlockOnScroll';
-import { useAuth } from '../contexts/AuthContext';
-import BlurPreview from './common/BlurPreview';
 
 
 const ScientificCalculator: React.FC = () => {
@@ -16,7 +14,6 @@ const ScientificCalculator: React.FC = () => {
   const [report, setReport] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const libraryContext = useContext(CosmicLibraryContext);
-  const { isPremium } = useAuth();
   const sectionRef = useRef<HTMLDivElement>(null);
   
   useUnlockOnScroll(sectionRef, 'modern_astronomy');
@@ -61,14 +58,14 @@ const ScientificCalculator: React.FC = () => {
                 {isLoading ? (
                      <Spinner />
                 ) : report ? (
-                  <BlurPreview isLocked={!isPremium}>
+                  <>
                     <div className="bg-black/40 p-6 rounded-lg border border-slate-800 ring-1 ring-indigo-500/10 shadow-inner shadow-indigo-900/10 printable-content flex flex-col">
                       <div className="flex-grow">
                         <FormattedReading text={report} />
                       </div>
                       <ResultActions textToCopy={report} />
                     </div>
-                  </BlurPreview>
+                  </>
                 ) : (
                     <p className="text-gray-400 text-center font-tanha text-lg">{"گزارش علمی در اینجا نمایش داده می‌شود."}</p>
                 )}

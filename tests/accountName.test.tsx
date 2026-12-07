@@ -1,0 +1,9 @@
+import {afterEach,beforeEach,expect,it,vi} from 'vitest';
+import {cleanup,fireEvent,render,screen,waitFor} from '@testing-library/react';
+import {accountMetadata,readAccountName,validAccountName} from '../utils/accountName';
+import AccountMenu from '../components/auth/AccountMenu';
+const auth=vi.hoisted(()=>({user:{id:'test',firstName:'آرمان',lastName:'آزمایشی',username:'old.email',subscription:'free'},logout:vi.fn(),updateAccountName:vi.fn()}));
+vi.mock('../contexts/AuthContext',()=>({useAuth:()=>auth}));
+beforeEach(()=>{vi.clearAllMocks();auth.updateAccountName.mockResolvedValue(undefined);});afterEach(cleanup);
+it('stores separate display names and reads Google names without exposing email',()=>{expect(accountMetadata({firstName:' آرمان ',lastName:' آزمایشی '})).toEqual({first_name:'آرمان',last_name:'آزمایشی',full_name:'آرمان آزمایشی'});expect(readAccountName({given_name:'Arman',family_name:'Test'})).toEqual({firstName:'Arman',lastName:'Test'});expect(readAccountName()).toEqual({firstName:'',lastName:''});expect(validAccountName({firstName:'',lastName:'Test'})).toBe(false);});
+it('shows the first name rather than the email handle and supports editing',async()=>{render(<AccountMenu/>);expect(screen.getByRole('button',{name:/خوش آمدید آرمان/})).toBeInTheDocument();expect(screen.queryByText('old.email')).not.toBeInTheDocument();fireEvent.click(screen.getByRole('button',{name:/خوش آمدید آرمان/}));fireEvent.click(screen.getByRole('button',{name:'ویرایش نام و پروفایل حساب'}));fireEvent.change(screen.getByLabelText('نام',{exact:true}),{target:{value:'سامان'}});fireEvent.click(screen.getByRole('button',{name:'ذخیرهٔ مشخصات'}));await waitFor(()=>expect(auth.updateAccountName).toHaveBeenCalledWith({firstName:'سامان',lastName:'آزمایشی'}));expect(await screen.findByRole('status')).toHaveTextContent('نام شما ذخیره شد');});

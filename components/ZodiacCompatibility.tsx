@@ -7,8 +7,6 @@ import { useZodiacData } from '../data/zodiacData';
 import { generateZodiacCompatibilityAnalysis } from '../services/geminiService';
 import ProgressCircle from './common/ProgressCircle';
 import { motion } from 'framer-motion';
-import { useAuth } from '../contexts/AuthContext';
-import BlurPreview from './common/BlurPreview';
 import { CosmicLibraryContext } from '../contexts/CosmicLibraryContext';
 
 const ZodiacCompatibility: React.FC = () => {
@@ -18,7 +16,6 @@ const ZodiacCompatibility: React.FC = () => {
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const zodiacData = useZodiacData();
-    const { isPremium } = useAuth();
     const libraryContext = useContext(CosmicLibraryContext);
 
     const handleAnalyze = useCallback(async () => {
@@ -99,7 +96,7 @@ const ZodiacCompatibility: React.FC = () => {
 
             {result && (
                 <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-12">
-                    <BlurPreview isLocked={!isPremium}>
+                    <>
                         <div className="flex flex-col md:flex-row items-center justify-center gap-8 md:gap-16">
                             <div className="text-center">
                                 <h5 className="font-lalezar text-2xl" style={{color: result.sign1.iconColor}}>{result.sign1.traditional}</h5>
@@ -128,7 +125,7 @@ const ZodiacCompatibility: React.FC = () => {
                                 </ul>
                             </div>
                         </div>
-                    </BlurPreview>
+                    </>
 
                      <div className="text-center mt-10">
                         <button onClick={handleReset} className="bg-slate-700 hover:bg-slate-600 text-white font-bold py-2 px-6 rounded-lg">{"تحلیل جدید"}</button>

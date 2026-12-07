@@ -1,0 +1,12 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { normalizeEmail, validEmail, passwordError } from '../utils/authValidation';
+import { authStorage, setRememberAuth } from '../lib/authStorage';
+import ResetPasswordForm from '../components/auth/ResetPasswordForm';
+const auth=vi.hoisted(()=>({completePasswordReset:vi.fn(),closeAuthModal:vi.fn(),cancelRecovery:vi.fn()}));
+vi.mock('../contexts/AuthContext',()=>({useAuth:()=>auth}));
+beforeEach(()=>{localStorage.clear();sessionStorage.clear();vi.clearAllMocks();auth.completePasswordReset.mockResolvedValue(undefined);});
+afterEach(cleanup);
+it('normalizes email without applying Gmail dot or plus aliases',()=>{expect(normalizeEmail(' Alice.Test+work@GMAIL.COM ')).toBe('alice.test+work@gmail.com');expect(validEmail('bad@')).toBe(false);expect(passwordError('short')).not.toBe('');expect(passwordError('Correct!Horse2026Staple')).toBe('');expect(passwordError('ع'.repeat(40))).not.toBe('');});
+it('uses tab storage by default and persistent storage only by choice',()=>{authStorage.setItem('session','a');expect(sessionStorage.getItem('session')).toBe('a');expect(localStorage.getItem('session')).toBeNull();setRememberAuth(true);authStorage.setItem('session','b');expect(localStorage.getItem('session')).toBe('b');expect(sessionStorage.getItem('session')).toBeNull();authStorage.removeItem('session');expect(authStorage.getItem('session')).toBeNull();});
+it('requires matching strong passwords before reset',async()=>{render(<ResetPasswordForm/>);fireEvent.change(screen.getByLabelText('رمز عبور جدید'),{target:{value:'Orbit!NewPass2026'}});fireEvent.change(screen.getByLabelText('تکرار رمز عبور جدید'),{target:{value:'different password'}});fireEvent.click(screen.getByRole('button',{name:'ثبت رمز جدید و خروج از نشست‌ها'}));expect(screen.getByRole('alert')).toHaveTextContent('یکسان');expect(auth.completePasswordReset).not.toHaveBeenCalled();fireEvent.change(screen.getByLabelText('تکرار رمز عبور جدید'),{target:{value:'Orbit!NewPass2026'}});fireEvent.click(screen.getByRole('button',{name:'ثبت رمز جدید و خروج از نشست‌ها'}));await waitFor(()=>expect(auth.completePasswordReset).toHaveBeenCalledWith('Orbit!NewPass2026'));});

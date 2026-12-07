@@ -1,10 +1,8 @@
 
-import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { useAuth } from '../contexts/AuthContext';
+import React, { useState, useEffect, useMemo} from 'react';
 import { useCurrentPlanetaryHour } from '../hooks/useCurrentPlanetaryHour';
 import { qamarDarAghrabData } from '../data/qamarDarAghrabData';
 import Card from './common/Card';
-import BlurPreview from './common/BlurPreview';
 import Spinner from './common/Spinner';
 import { motion } from 'framer-motion';
 import FormulaExplanation from './common/FormulaExplanation';
@@ -40,24 +38,8 @@ const planetColors: { [key: string]: { main: string; glow: string } } = {
     Default: { main: '#475569', glow: '#334155' },
 };
 
-const StaticTraderView = () => (
-    <Card className="!bg-purple-900/20 !backdrop-blur-xl !border !border-purple-500/30">
-        <h3 className="text-3xl font-lalezar text-center text-indigo-300 mb-4">{"مانیتورینگ بازار کیهانی"}</h3>
-        <p className="font-tanha text-gray-400 text-center mb-6">{"سیگنال‌های لحظه‌ای برای تریدرهای حرفه‌ای"}</p>
-        <div className="relative w-full max-w-xs mx-auto aspect-square flex items-center justify-center my-4">
-            <svg viewBox="0 0 200 200" className="w-full h-full opacity-30">
-                <circle cx="100" cy="100" r="90" stroke="#374151" strokeWidth="8" fill="none" />
-                <circle cx="100" cy="100" r="90" stroke="#ef4444" strokeWidth="8" fill="none" strokeDasharray="565.48" strokeDashoffset="452.38" transform="rotate(-90 100 100)" />
-                <circle cx="100" cy="100" r="60" fill="#dc2626" />
-            </svg>
-            <div className="absolute font-roboto-mono text-3xl font-bold text-white">20%</div>
-        </div>
-        <div className="text-center p-6 rounded-lg bg-red-900/30"><h4 className="text-4xl font-lalezar text-red-400">AVOID</h4></div>
-    </Card>
-);
-
 const TraderVIPSignals: React.FC = () => {
-    const { isPremium } = useAuth();
+
     const currentHour = useCurrentPlanetaryHour();
     const [countdown, setCountdown] = useState('00:00');
 
@@ -139,11 +121,8 @@ const TraderVIPSignals: React.FC = () => {
         return { signal: sig, analysis: text, vibrationPower: power };
     }, [currentHour]);
     
-    if (!isPremium) {
-        return <BlurPreview isLocked={true}><StaticTraderView/></BlurPreview>;
-    }
 
-    if (!currentHour) {
+    if (!currentHour?.planet) {
         return <Card><div className="flex items-center justify-center h-64"><Spinner/><p className="mr-4">در حال دریافت موقعیت برای محاسبه ساعات...</p></div></Card>;
     }
     

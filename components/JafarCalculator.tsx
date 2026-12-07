@@ -5,8 +5,6 @@ import Card from './common/Card';
 import Spinner from './common/Spinner';
 import ResultActions from './common/ResultActions';
 import FormulaExplanation from './common/FormulaExplanation';
-import { useAuth } from '../contexts/AuthContext';
-import BlurPreview from './common/BlurPreview';
 import { CosmicLibraryContext } from '../contexts/CosmicLibraryContext';
 
 interface JafarResult {
@@ -56,7 +54,6 @@ const JafarCalculator: React.FC = () => {
     const [result, setResult] = useState<JafarResult | null>(null);
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
-    const { isPremium } = useAuth();
     const libraryContext = useContext(CosmicLibraryContext);
 
 
@@ -126,9 +123,9 @@ const JafarCalculator: React.FC = () => {
             
             {result && (
                 <div className="animate-fade-in">
-                    <BlurPreview isLocked={!isPremium}>
+                    <>
                         <JafarResultDisplay result={result} question={question} />
-                    </BlurPreview>
+                    </>
                     <div className="text-center mt-6">
                         <button onClick={() => { setResult(null); setQuestion(''); }} className="bg-slate-700 hover:bg-slate-600 text-white font-bold py-2 px-6 rounded-lg transition-colors duration-300">{"پرسش جدید"}</button>
                     </div>

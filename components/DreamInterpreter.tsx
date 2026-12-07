@@ -6,8 +6,6 @@ import Spinner from './common/Spinner';
 import FormattedReading from './common/FormattedReading';
 import ResultActions from './common/ResultActions';
 import FormulaExplanation from './common/FormulaExplanation';
-import { useAuth } from '../contexts/AuthContext';
-import BlurPreview from './common/BlurPreview';
 import { CosmicLibraryContext } from '../contexts/CosmicLibraryContext';
 
 const DreamInterpreter: React.FC = () => {
@@ -15,7 +13,6 @@ const DreamInterpreter: React.FC = () => {
   const [interpretation, setInterpretation] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { isPremium } = useAuth();
   const libraryContext = useContext(CosmicLibraryContext);
 
   const handleGenerate = useCallback(async () => {
@@ -82,14 +79,14 @@ const DreamInterpreter: React.FC = () => {
 
       {interpretation && (
         <div className="mt-8 animate-fade-in">
-          <BlurPreview isLocked={!isPremium}>
+          <>
             <div className="bg-black/40 rounded-lg p-6 min-h-[300px] flex flex-col border border-slate-800 printable-content">
                 <div className="flex-grow">
                 <FormattedReading text={interpretation} />
                 </div>
                 <ResultActions textToCopy={interpretation} />
             </div>
-          </BlurPreview>
+          </>
           <div className="text-center mt-6">
             <button onClick={handleNewInterpretation} className="bg-slate-700 hover:bg-slate-600 text-white font-bold py-2 px-6 rounded-lg transition-colors duration-300">{"تعبیر رؤیای جدید"}</button>
           </div>

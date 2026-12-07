@@ -1,62 +1,18 @@
-import React from 'react';
-import { useTranslation } from 'react-i18next';
-// FIX: Import CosmicState to explicitly type the selector's state.
+import { useState } from 'react';
+import PersonalToolFrame from './common/PersonalToolFrame';
 import { useCosmicStore, type CosmicState } from '../store/useCosmicStore';
 import useStore from '../hooks/useStore';
-import { motion } from 'framer-motion';
-
-const TalehSaadNahsSection: React.FC = () => {
-    const { t } = useTranslation();
-    
-    // Use the SSR-safe useStore hook to get state
-    // FIX: Explicitly type the 'state' parameter to prevent it from being inferred as 'unknown'.
-    const calculatedZodiacSign = useStore(useCosmicStore, (state: CosmicState) => state.calculatedZodiacSign);
-    // FIX: Explicitly type the 'state' parameter to prevent it from being inferred as 'unknown'.
-    const isNahs = useStore(useCosmicStore, (state: CosmicState) => state.isNahs);
-
-    // Prevent rendering on server or before hydration
-    if (isNahs === undefined) {
-        return null; 
-    }
-
-    return (
-        <motion.section 
-            id="taleh-saad-nahs"
-            className="p-6 bg-slate-900/50 backdrop-blur-lg rounded-2xl border border-indigo-500/20"
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5 }}
-        >
-            <h2 className="text-2xl font-bold text-indigo-300 mb-4 font-lalezar tracking-wide">
-                {t('astrologySections.saad_nahs.title')}
-            </h2>
-
-            <div className="flex items-center gap-4 mb-6">
-                <div className={`px-4 py-2 rounded-full text-sm font-bold ${
-                    isNahs ? 'bg-red-500/20 text-red-400' : 'bg-emerald-500/20 text-emerald-400'
-                }`}>
-                    {isNahs ? t('astrologySections.saad_nahs.nahs') : t('astrologySections.saad_nahs.saad')}
-                </div>
-                
-                {calculatedZodiacSign && (
-                  <span className="text-slate-300 font-tanha">
-                      {"برای طالع"} <strong className="text-white">{t(`zodiacs.${calculatedZodiacSign}`)}</strong>
-                  </span>
-                )}
-            </div>
-
-            <p className="text-slate-300 leading-relaxed mb-4 font-tanha">
-                {t('astrologySections.saad_nahs.description')}
-            </p>
-
-            {isNahs && (
-                <div className="p-4 bg-amber-500/10 border border-amber-500/30 rounded-lg text-amber-200 text-sm font-tanha flex items-center gap-2">
-                    <span>⚠️</span>
-                    {t('astrologySections.saad_nahs.warning')}
-                </div>
-            )}
-        </motion.section>
-    );
-};
-
-export default TalehSaadNahsSection;
+import { useZodiacData } from '../data/zodiacData';
+import type { ZodiacSignName } from '../types';
+export default function TalehSaadNahsSection(){
+  const saved=useStore(useCosmicStore,(s:CosmicState)=>s.calculatedZodiacSign);
+  const abjad=useStore(useCosmicStore,(s:CosmicState)=>s.calculatedAbjad);
+  const signs=useZodiacData();
+  const [manual,setManual]=useState<ZodiacSignName|''>('');
+  const selected=signs.find(s=>s.modern===(manual||saved));
+  return <PersonalToolFrame title="طالع و سعد و نحس" eyebrow="PERSONAL SYMBOLISM / خوانش نسبت‌های سنتی" description="نمایش منبع نتیجه و تعبیر جدول؛ بدون ساختن نتیجه در نبود محاسبه">
+    <div className="pp-controls"><label>برج برای مطالعهٔ دستی<select aria-label="برج سعد و نحس" value={manual} onChange={e=>setManual(e.target.value as ZodiacSignName|'')}><option value="">استفاده از نتیجهٔ محاسبات شخصی</option>{signs.map(s=><option key={s.modern} value={s.modern}>{s.traditional}</option>)}</select></label><span className="pp-note">{manual?'منبع: انتخاب دستی؛ پروفایل شما تغییر نمی‌کند.':saved?'منبع: آخرین نتیجهٔ مشترک محاسبات شخصی.':'هنوز نتیجهٔ محاسبه‌شده‌ای ثبت نشده است.'}</span></div>
+    {!selected?<div className="pp-empty"><span>◌</span><h3>هنوز نتیجه‌ای برای نمایش نیست</h3><p>در «ابزارهای شخصی»، رب‌الطالع را محاسبه کنید یا برای مطالعه، یک برج را دستی انتخاب کنید. نبود نتیجه به معنی سعد یا نحس نیست.</p></div>:<><div className="pp-feature"><span className="pp-feature-symbol">{selected.symbol}</span><div><span className="pp-kicker">توصیف در جدول سنتی</span><h3>{selected.traditional} · {selected.auspiciousness}</h3><p>{manual?'پیش‌نمایش دستی':'نتیجهٔ محاسبات شخصی'}؛ نه حکم دربارهٔ سرنوشت یا آینده</p></div></div><div className="pp-metrics"><div><span>حاکم سنتی</span><strong>{selected.planet}</strong></div><div><span>عنصر نمادین</span><strong>{selected.element}</strong></div><div><span>طبع در روایت</span><strong>{selected.nature}</strong></div><div><span>ابجد ثبت‌شده</span><strong>{!manual&&typeof abjad==='number'?abjad.toLocaleString('fa-IR'):'—'}</strong></div></div><article className="pp-reading"><h3>این نتیجه چه معنایی دارد؟</h3><p>برچسب «{selected.auspiciousness}» از نسبت سنتیِ برج {selected.traditional} و حاکم آن، {selected.planet}، آمده است. این خروجی تحلیل علمی شخصیت، تشخیص سلامت یا پیش‌بینی موفقیت و شکست نیست.</p></article></>}
+    <details className="pp-guide"><summary>تفاوت طالع نامی و چارت تولد</summary><p>برج حاصل از حساب حروف یک قرارداد سنتی است و با برج خورشیدی یا طالع صعودیِ محاسبه‌شده از زمان و مکان تولد یکی نیست. نتیجهٔ مشترک ممکن است از ابزارهای متفاوت آمده باشد؛ برای جزئیات روش به همان ابزار برگردید.</p></details>
+  </PersonalToolFrame>;
+}

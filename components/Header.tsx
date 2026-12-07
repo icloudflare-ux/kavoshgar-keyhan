@@ -1,3 +1,4 @@
+import AccountMenu from './auth/AccountMenu';
 
 import React, { useState } from 'react';
 import { useTheme, FullTheme } from '../contexts/ThemeContext';
@@ -9,9 +10,9 @@ import ThemeSwitcherIcon from './common/ThemeSwitcherIcon';
 import { useSettings } from '../contexts/SettingsContext';
 import ToggleSwitch from './common/ToggleSwitch';
 import UserStats from './UserStats';
-import { Hub } from '../../App';
-import { ArrowRight } from 'lucide-react';
-import FeatureChecklist from './FeatureChecklist';
+import { Hub } from '../App';
+import { ArrowRight, BookOpen, LayoutGrid, Orbit } from 'lucide-react';
+import './header.css';
 
 
 const seasonIcons: Record<string, string> = { spring: '🌸', summer: '☀️', autumn: '🍂', winter: '❄️' };
@@ -38,7 +39,7 @@ const itemVariants: Variants = {
 };
 
 const ThemeSelector: React.FC = () => {
-    const { baseTheme, activeTheme, themeMode, toggleBaseTheme, setThemeMode, season, event } = useTheme();
+    const { baseTheme, themeMode, toggleBaseTheme, setThemeMode, season, event } = useTheme();
     const [isOpen, setIsOpen] = useState(false);
 
     const eventNames: Record<string, string> = { nowruz: 'نوروز', yalda: 'یلدا', christmas: 'کریسمس' };
@@ -100,36 +101,13 @@ const ThemeSelector: React.FC = () => {
 };
 
 const AuthSection: React.FC = () => {
-    const { isAuthenticated, user, openAuthModal, logout } = useAuth();
-    const [isOpen, setIsOpen] = useState(false);
-
-    if (isAuthenticated && user) {
-        return (
-            <div className="relative" onMouseEnter={() => setIsOpen(true)} onMouseLeave={() => setIsOpen(false)}>
-                <button className="flex items-center space-x-2 rtl:space-x-reverse text-gray-300 hover:text-white px-3 py-2 rounded-md transition-colors duration-300 text-lg font-tanha tracking-wide">
-                    <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6 text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>
-                    <span>خوش آمدید, {user.username}</span>
-                    <motion.svg animate={{ rotate: isOpen ? 180 : 0 }} className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7"></path></motion.svg>
-                </button>
-                <AnimatePresence>
-                {isOpen && (
-                    <motion.div 
-                        initial="hidden" animate="visible" exit="hidden" variants={dropdownVariants}
-                        className="absolute ltr:right-0 rtl:left-0 mt-2 p-2 w-48 bg-slate-900/70 backdrop-blur-md border border-purple-500/30 rounded-2xl shadow-lg shadow-purple-500/10 z-50"
-                    >
-                        <motion.a variants={itemVariants} href="#calculator" className="block w-full text-right px-4 py-2 text-sm text-[var(--color-text-secondary)] hover:bg-[var(--color-hover-bg)] rounded-md font-tanha">پروفایل کاربری</motion.a>
-                        <motion.button variants={itemVariants} onClick={logout} className="block w-full text-right px-4 py-2 text-sm text-red-400 hover:bg-[var(--color-hover-bg)] rounded-md font-tanha">خروج</motion.button>
-                    </motion.div>
-                )}
-                </AnimatePresence>
-            </div>
-        );
-    }
+    const { isAuthenticated, user, openAuthModal } = useAuth();
+    if (isAuthenticated && user) return <AccountMenu />;
 
     return (
         <button 
             onClick={openAuthModal}
-            className="btn-animated-gradient text-white font-bold py-2 px-6 rounded-lg transition-all duration-300 font-tanha shadow-lg shadow-indigo-500/40 hover:shadow-indigo-400/60 text-lg tracking-wider"
+            className="celestial-signin btn-animated-gradient text-white font-bold py-2 px-6 rounded-lg transition-all duration-300 font-tanha shadow-lg shadow-indigo-500/40 hover:shadow-indigo-400/60 text-lg tracking-wider"
         >
             ورود / ثبت‌نام
         </button>
@@ -162,20 +140,21 @@ const Header: React.FC<HeaderProps> = ({ activeHub, onBackToHubs }) => {
   };
 
   return (
-    <header className="fixed top-0 left-0 right-0 z-50 bg-slate-900/40 backdrop-blur-xl border-b border-white/10 shadow-lg shadow-black/40 transition-colors duration-500">
-      <div className="flex items-center justify-between h-16 px-4 sm:px-6 lg:px-8 container mx-auto">
+    <header className="celestial-header fixed top-0 left-0 right-0 z-50 bg-slate-900/40 backdrop-blur-xl border-b border-white/10 shadow-lg shadow-black/40 transition-colors duration-500">
+      <div className="celestial-header-main flex items-center justify-between h-16 px-4 sm:px-6 lg:px-8 container mx-auto">
         <a href="#hero" onClick={(e) => handleNavClick(e, 'hero')} className="flex items-center space-x-3 rtl:space-x-reverse shrink-0">
-           <svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8 text-[var(--color-accent)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 2.25v19.5M2.25 12h19.5" />
-              <path strokeLinecap="round" strokeLinejoin="round" d="M7.06 7.06l9.88 9.88M7.06 16.94L16.94 7.06" opacity="0.5" />
-              <circle cx="12" cy="12" r="4" stroke="currentColor" strokeWidth="1.5" />
-              <circle cx="12" cy="12" r="8" stroke="currentColor" strokeWidth="1" strokeDasharray="2 4" />
-          </svg>
-          <h1 className="hidden sm:block text-xl md:text-2xl font-bold text-[var(--color-text-primary)] font-lalezar tracking-wider whitespace-nowrap">
-            کاوشگر کیهان
-          </h1>
+          <span className="celestial-logo-mark"><Orbit size={27} strokeWidth={1.5}/></span>
+          <div className="celestial-logo-copy">
+            <span className="celestial-logo-title">کاوشگر کیهان</span>
+            <span className="celestial-logo-subtitle">دریچه‌ای به شگفتی‌های آسمان</span>
+          </div>
         </a>
 
+        <nav className="celestial-desktop-nav" aria-label="دسترسی سریع">
+          <a href="#hero" onClick={e => handleNavClick(e, 'hero')}><Orbit size={16}/>رصد آسمان</a>
+          <a href="#topics" onClick={e => handleNavClick(e, 'topics')}><LayoutGrid size={16}/>ابزارها</a>
+          <a href="#topics" onClick={e => handleNavClick(e, 'topics')}><BookOpen size={16}/>کتابخانه</a>
+        </nav>
         <AnimatePresence mode="wait">
             {isHubView && (
                 <motion.button
@@ -197,11 +176,10 @@ const Header: React.FC<HeaderProps> = ({ activeHub, onBackToHubs }) => {
             <AuthSection />
           </div>
           
-          <FeatureChecklist />
           <ThemeSelector />
 
           <div className="relative" onMouseEnter={() => setSettingsOpen(true)} onMouseLeave={() => setSettingsOpen(false)}>
-            <button className="p-2 rounded-full text-[var(--color-text-secondary)] hover:text-[var(--color-accent)] hover:bg-[var(--color-hover-bg)] transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500/80 focus:ring-offset-slate-900" aria-label="تنظیمات">
+            <button onClick={() => setSettingsOpen(value => !value)} aria-expanded={isSettingsOpen} className="p-2 rounded-full text-[var(--color-text-secondary)] hover:text-[var(--color-accent)] hover:bg-[var(--color-hover-bg)] transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500/80 focus:ring-offset-slate-900" aria-label="تنظیمات">
                <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
             </button>
             <AnimatePresence>
@@ -233,7 +211,7 @@ const Header: React.FC<HeaderProps> = ({ activeHub, onBackToHubs }) => {
             </AnimatePresence>
           </div>
 
-           <button onClick={() => setIsNavOpen(!isNavOpen)} className="md:hidden ltr:ml-2 rtl:mr-2 text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]">
+           <button aria-label="باز کردن منو" aria-expanded={isNavOpen} onClick={() => setIsNavOpen(!isNavOpen)} className="md:hidden ltr:ml-2 rtl:mr-2 text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]">
               <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6h16M4 12h16m-7 6h7"></path></svg>
           </button>
         </div>

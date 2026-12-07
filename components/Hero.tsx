@@ -1,58 +1,52 @@
-
-import React from 'react';
-import { motion, Variants } from 'framer-motion';
+import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { ArrowDown, ArrowUpLeft, Orbit, Telescope, X } from 'lucide-react';
 import CosmicClock from './CosmicClock';
+import Spinner from './common/Spinner';
+const SolarSystemOrrery = lazy(() => import('./SolarSystemOrrery'));
+
+class SolarViewBoundary extends React.Component<{ children: React.ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  render() {
+    if (this.state.failed) return <p className="solar3d-error" role="alert">نمای سه‌بعدی با خطا روبه‌رو شد؛ بقیهٔ سایت قابل استفاده است. این بخش را ببندید و دوباره باز کنید.</p>;
+    return this.props.children;
+  }
+}
 
 const Hero: React.FC = () => {
-  const contentVariants: Variants = {
-    hidden: { opacity: 0, y: 30 },
-    visible: {
-      opacity: 1,
-      y: 0,
-      transition: { duration: 0.8, ease: [0.22, 1, 0.36, 1] }
+  const [showSolarSystem, setShowSolarSystem] = useState(false);
+  const solarHeading = useRef<HTMLHeadingElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (showSolarSystem) {
+      solarHeading.current?.scrollIntoView({ behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+      solarHeading.current?.focus({ preventScroll: true });
     }
-  };
-
-  return (
-    <motion.section 
-      id="hero"
-      className="relative min-h-[90vh] flex flex-col items-center justify-center text-center overflow-hidden pt-24"
-    >
-      <CosmicClock />
-      
-      <div className="relative z-10 w-full max-w-4xl mx-auto px-4 mt-12">
-        <motion.h2 
-          variants={contentVariants}
-          initial="hidden"
-          animate="visible"
-          className="text-4xl sm:text-5xl md:text-7xl lg:text-8xl font-extrabold text-slate-100 leading-tight font-lalezar tracking-wide drop-shadow-[0_0_20px_rgba(192,132,252,0.5)]"
-        >
-          کاوش در <span className="text-transparent bg-clip-text bg-gradient-to-r from-fuchsia-400 via-indigo-400 to-cyan-400">اسرار</span> آسمان
-        </motion.h2>
-
-        <motion.h3
-          variants={contentVariants}
-          initial="hidden"
-          animate="visible"
-          transition={{ delay: 0.15 }}
-          className="mt-6 text-2xl md:text-3xl font-lalezar tracking-wider text-amber-300"
-          style={{ textShadow: '0 0 15px rgba(252, 211, 77, 0.5)' }}
-        >
-          {"هویت ما: شهودِ ماه، حکمتِ عدد ۹"}
-        </motion.h3>
-
-        <motion.p 
-          variants={contentVariants}
-          initial="hidden"
-          animate="visible"
-          transition={{ delay: 0.3 }}
-          className="mt-4 md:mt-6 text-lg sm:text-xl md:text-2xl text-gray-300 max-w-3xl mx-auto font-tanha leading-relaxed font-medium bg-black/20 backdrop-blur-sm p-3 md:p-4 rounded-xl"
-        >
-          {"سفر خود را در سه مدار کیهانی آغاز کنید: رصد زنده بازار در «اتاق فرمان»، کشف درون با «آزمایشگاه اسرار» و یادگیری عمیق در «گنجینه حکمت»."}
-        </motion.p>
-      </div>
-    </motion.section>
-  );
+  }, [showSolarSystem]);
+  return <>
+  <section id="hero" className="observatory-hero" aria-label="ساعت کیهانی و منظومهٔ سیارات">
+    <div className="flight-nebula" aria-hidden="true" />
+    <div className="flight-distant-planet" aria-hidden="true" />
+    <div className="flight-horizon" aria-hidden="true" />
+    <div className="flight-intro">
+      <div className="observatory-kicker"><span/> به رصدخانهٔ خود خوش آمدید</div>
+      <span className="observatory-coordinate" dir="ltr">BEYOND THE EVERYDAY / INTO THE COSMOS</span>
+      <h1>کمی دورتر از زمین،<br/><em>نزدیک‌تر به شگفتی.</em></h1>
+      <p>از مدار سیاره‌ها تا داستان ستاره‌ها؛<br/>مسیر خود را در جهان بی‌پایان کشف کنید.</p>
+      <div className="flight-actions"><a className="flight-primary" href="#topics">آغاز کاوش <ArrowUpLeft size={17}/></a><button ref={trigger} className="flight-secondary" aria-expanded={showSolarSystem} aria-controls="interactive-solar-system" onClick={() => setShowSolarSystem(true)}>تماشای منظومهٔ شمسی <Orbit size={17}/></button></div>
+      <div className="flight-caption"><Telescope size={17}/><span>کنجکاوی، اولین قدم هر سفر است.</span></div>
+    </div>
+    <div className="flight-instrument" id="cosmic-instrument">
+      <div className="flight-instrument-label"><span className="flight-signal"/> ساعت کیهانی <span dir="ltr">ORBITAL CLOCK / 01</span></div>
+      <div className="observatory-clock"><CosmicClock /></div>
+      <div className="flight-instrument-bottom"><span>منظومه در گذر زمان</span><span dir="ltr">SOLAR SYSTEM</span></div>
+    </div>
+    <div className="flight-bottom"><span dir="ltr">01 — EXPLORE THE UNKNOWN</span><a href="#topics">جهان، به همین‌جا محدود نیست <ArrowDown size={14}/></a><span className="flight-bottom-note">کاوش • شناخت • یادگیری</span></div>
+  </section>
+  {showSolarSystem && <section id="interactive-solar-system" className="flight-solar-view" aria-labelledby="solar-view-title">
+    <div className="flight-solar-heading"><div><span dir="ltr">EXPLORE / SOLAR SYSTEM</span><h2 id="solar-view-title" ref={solarHeading} tabIndex={-1}>منظومهٔ شمسی را کاوش کنید</h2><p>برای چرخش، تصویر را بکشید؛ برای دیدن سطح و اطلاعات، یک سیاره را انتخاب کنید.</p></div><button aria-label="بستن نمای منظومه شمسی" onClick={() => { setShowSolarSystem(false); trigger.current?.focus(); }}><X size={18}/>بستن</button></div>
+    <SolarViewBoundary><Suspense fallback={<div className="workspace-empty" role="status"><Spinner/><p>در حال بارگیری منظومهٔ شمسی…</p></div>}><SolarSystemOrrery/></Suspense></SolarViewBoundary>
+  </section>}
+  </>;
 };
-
 export default Hero;

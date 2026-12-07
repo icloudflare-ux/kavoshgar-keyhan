@@ -1,156 +1,47 @@
-import React, { useMemo, useContext } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { getRealTimeEphemeris } from '../services/geminiService';
-import { EphemerisData, PlanetName, ZodiacSignName } from '../types';
-import Spinner from './common/Spinner';
-import { useAuth } from '../contexts/AuthContext';
-import BlurPreview from './common/BlurPreview';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Body } from 'astronomy-engine';
+import { Compass, Orbit, LocateFixed, MapPin, Clock3, Telescope, ArrowUpRight, ArrowDownRight, Download } from 'lucide-react';
+import tzLookup from 'tz-lookup';
 import { CosmicLibraryContext } from '../contexts/CosmicLibraryContext';
-import FormulaExplanation from './common/FormulaExplanation';
-import EphemerisVisual from './EphemerisVisual'; // New visual component
-
-const PLANET_DATA: { [key in PlanetName]?: { symbol: string, name: string, color: string, borderColor: string } } = {
-    Sun: { symbol: '☉', name: 'خورشید', color: 'text-amber-400', borderColor: 'border-amber-400' },
-    Moon: { symbol: '☽', name: 'ماه', color: 'text-slate-400', borderColor: 'border-slate-400' },
-    Mercury: { symbol: '☿', name: 'عطارد', color: 'text-gray-400', borderColor: 'border-gray-400' },
-    Venus: { symbol: '♀', name: 'زهره', color: 'text-pink-400', borderColor: 'border-pink-400' },
-    Mars: { symbol: '♂', name: 'مریخ', color: 'text-red-400', borderColor: 'border-red-400' },
-    Jupiter: { symbol: '♃', name: 'مشتری', color: 'text-indigo-400', borderColor: 'border-indigo-400' },
-    Saturn: { symbol: '♄', name: 'زحل', color: 'text-yellow-500', borderColor: 'border-yellow-500' },
-};
-
-const ZODIAC_TRANSLATIONS: { [key in ZodiacSignName]: string } = {
-    Aries: 'حمل', Taurus: 'ثور', Gemini: 'جوزا', Cancer: 'سرطان', Leo: 'اسد', Virgo: 'سنبله',
-    Libra: 'میزان', Scorpio: 'عقرب', Sagittarius: 'قوس', Capricorn: 'جدی', Aquarius: 'دلو', Pisces: 'حوت'
-};
-
-const TableHeader: React.FC = () => (
-    <thead>
-        <tr className="border-b border-white/10">
-            <th className="p-4 text-sm font-semibold tracking-wider text-right whitespace-nowrap">{"سیاره"}</th>
-            <th className="p-4 text-sm font-semibold tracking-wider text-right whitespace-nowrap">{"برج"}</th>
-            <th className="p-4 text-sm font-semibold tracking-wider text-center whitespace-nowrap">{"موقعیت"}</th>
-            <th className="p-4 text-sm font-semibold tracking-wider text-center whitespace-nowrap">{"حرکت"}</th>
-            <th className="p-4 text-sm font-semibold tracking-wider text-center whitespace-nowrap">{"سرعت (روزانه)"}</th>
-        </tr>
-    </thead>
-);
-
-const TableRow: React.FC<{ planetData: EphemerisData }> = ({ planetData }) => {
-    const planetInfo = PLANET_DATA[planetData.planet];
-    if (!planetInfo) return null;
-    
-    const isRetrograde = planetData.motion === 'Retrograde';
-    const motionIcon = isRetrograde ? '⬅️' : '➡️';
-    const motionText = isRetrograde ? 'رجعی' : 'مستقیم';
-    const motionColor = isRetrograde ? 'text-red-400' : 'text-green-400';
-    const rowClass = isRetrograde ? 'bg-red-900/20' : '';
-
-    return (
-        <tr className={`border-b border-white/5 hover:bg-white/10 transition-colors duration-200 ${rowClass} ${planetInfo.borderColor} border-l-4`}>
-            <td className={`p-4 font-bold ${planetInfo.color} whitespace-nowrap`}>
-                <div className="flex items-center gap-3">
-                    <span className="text-2xl w-6 text-center">{planetInfo.symbol}</span>
-                    <span className="text-lg">{planetInfo.name}</span>
-                </div>
-            </td>
-            <td className="p-4 text-gray-300 font-tanha text-lg whitespace-nowrap">{ZODIAC_TRANSLATIONS[planetData.sign]}</td>
-            <td className="p-4 text-white text-lg font-roboto-mono text-center whitespace-nowrap">
-                {`${String(planetData.degree).padStart(2, '0')}° ${String(planetData.minute).padStart(2, '0')}'`}
-            </td>
-            <td className={`p-4 font-semibold text-center whitespace-nowrap ${motionColor}`}>
-                <div className="flex items-center justify-center gap-2">
-                   <span>{motionIcon}</span>
-                   <span>{motionText}</span>
-                </div>
-            </td>
-            <td className="p-4 text-white font-roboto-mono text-center whitespace-nowrap">
-                {planetData.speed.toFixed(3)}°
-            </td>
-        </tr>
-    );
-};
-
-const CelestialEphemeris: React.FC = () => {
-    const libraryContext = useContext(CosmicLibraryContext);
-    const { data, isLoading, error, isFetching } = useQuery<EphemerisData[] | null>({
-        queryKey: ['ephemeris'],
-        queryFn: async () => {
-            const result = await getRealTimeEphemeris();
-            if(result) libraryContext?.unlockChapter('copernican_revolution');
-            return result;
-        },
-        refetchInterval: 900000, // Increased to 15 minutes to avoid rate limiting
-        staleTime: 895000, // Keep data fresh for almost the entire interval
-    });
-    
-    const { isPremium } = useAuth();
-    const [lastUpdated, setLastUpdated] = React.useState(new Date());
-
-    React.useEffect(() => {
-        if (!isFetching) {
-            setLastUpdated(new Date());
-        }
-    }, [isFetching]);
-
-    const orderedData = useMemo(() => {
-        if (!data) return [];
-        const order: PlanetName[] = ['Sun', 'Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn'];
-        return [...data].sort((a, b) => order.indexOf(a.planet) - order.indexOf(b.planet));
-    }, [data]);
-    
-    return (
-        <section className="relative py-16 overflow-hidden">
-            <EphemerisVisual planets={orderedData} />
-            <div className="relative z-10 container mx-auto px-4 sm:px-6 lg:px-8">
-                <h4 className="text-4xl md:text-5xl font-bold text-white font-lalezar tracking-wide text-center drop-shadow-lg">{"مرکز فرماندهی کیهانی"}</h4>
-                <p className="font-tanha text-gray-300 leading-relaxed max-w-3xl mx-auto mt-4 text-center">
-                    {"موقعیت، حرکت و سرعت سیارات در آسمان به صورت لحظه‌ای. این داده‌ها هر 15 دقیقه به طور خودکار به‌روز می‌شوند."}
-                </p>
-
-                <div className="mt-12">
-                    {isLoading ? (
-                        <div className="flex flex-col items-center justify-center h-64">
-                            <Spinner />
-                            <p className="mt-4 text-gray-300">{"در حال دریافت اطلاعات آسمان..."}</p>
-                        </div>
-                    ) : error ? (
-                        <div className="text-center p-8 bg-red-900/30 text-red-300 rounded-lg backdrop-blur-sm border border-red-500/50">
-                            <p>{"خطا در دریافت اطلاعات. به دلیل محدودیت API، لطفاً دقایقی دیگر دوباره تلاش کنید."}</p>
-                        </div>
-                    ) : data ? (
-                        <BlurPreview isLocked={!isPremium}>
-                            <div className="bg-slate-900/40 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl shadow-black/40 overflow-hidden">
-                                <div className="overflow-x-auto">
-                                    <div className="flex items-center justify-end text-sm text-gray-400 mb-2 px-4 pt-2">
-                                        <span>آخرین به‌روزرسانی: {lastUpdated.toLocaleTimeString('fa-IR')}</span>
-                                        {isFetching && <Spinner small />}
-                                    </div>
-                                    <table className="min-w-full">
-                                        <TableHeader />
-                                        <tbody>
-                                            {orderedData.map(planet => <TableRow key={planet.planet} planetData={planet} />)}
-                                        </tbody>
-                                    </table>
-                                </div>
-                            </div>
-                        </BlurPreview>
-                    ) : null}
-                </div>
-                 <div className="mt-8 max-w-4xl mx-auto">
-                    <FormulaExplanation title={"راهنمای خوانش و کاربرد"}>
-                        <p>{"این جدول، شناسنامه لحظه‌ای آسمان است. در اینجا نحوه استفاده از آن در زندگی روزمره آمده است:"}</p>
-                        <ul className="list-disc list-inside space-y-3 mt-3">
-                            <li><strong>{"موقعیت (درجه و دقیقه)"}:</strong> {"نشان می‌دهد هر سیاره در کدام قسمت از یک برج فلکی قرار دارد. این موضوع برای تحلیل‌های دقیق و پیشرفته (مانند زوایای دقیق بین سیارات) اهمیت دارد."}</li>
-                            <li><strong>{"حرکت (مستقیم / رجعی)"}:</strong> {"مهم‌ترین بخش برای کاربر عمومی! وقتی یک سیاره 'رجعی' (Retrograde) است، انرژی آن به سمت درون برمی‌گردد و در حوزه مربوط به آن سیاره، احتمال تأخیر، بازنگری و مشکلات فنی بیشتر است. معروف‌ترین آن <strong>عطارد رجعی</strong> است که در آن باید مراقب ارتباطات، قراردادها و وسایل الکترونیکی بود."}</li>
-                            <li><strong>{"سرعت"}:</strong> {"نشان‌دهنده سرعت پیشروی امور مربوط به آن سیاره است. سرعت بالا یعنی کارها به سرعت پیش می‌روند. سرعت پایین (نزدیک به صفر) نشان‌دهنده 'ایست' (Station) سیاره است که انرژی آن را بسیار متمرکز و قدرتمند می‌کند و زمان مهمی برای تأمل و تصمیم‌گیری در آن حوزه است."}</li>
-                        </ul>
-                    </FormulaExplanation>
-                </div>
-            </div>
-        </section>
-    );
-};
-
-// FIX: Add default export for lazy loading.
-export default CelestialEphemeris;
+import { DEFAULT_OBSERVER, validObserver, type Observer } from '../utils/planetarySchedule';
+import { directionName } from '../utils/lunarEphemeris';
+import { nextRiseSet, planetEphemeris, wallClock, zonedInput, zodiacNames } from '../utils/planetEphemeris';
+import './celestialEphemeris.css';
+function initialObserver():Observer{try{const o=JSON.parse(localStorage.getItem('planetary_observer_v1')||'null');if(o&&typeof o.zone==='string'&&typeof o.name==='string'&&validObserver(o))return o;}catch{/* Local preferences are optional. */}return DEFAULT_OBSERVER;}
+export default function CelestialEphemeris(){
+  const library=useContext(CosmicLibraryContext);
+  const unlocked=useRef(false);
+  useEffect(()=>{if(library&&!unlocked.current){unlocked.current=true;library.unlockChapter('copernican_revolution');}},[library]);
+  const [observer,setObserver]=useState(initialObserver);
+  const [lat,setLat]=useState(String(observer.latitude)),[lon,setLon]=useState(String(observer.longitude)),[zone,setZone]=useState(observer.zone);
+  const [autoZone,setAutoZone]=useState(true),[locating,setLocating]=useState(false),[error,setError]=useState(''),[status,setStatus]=useState('');
+  const [now,setNow]=useState(()=>new Date()),[fixed,setFixed]=useState<Date|null>(null),[input,setInput]=useState('');
+  const [selected,setSelected]=useState<Body>(Body.Mars),[onlyAbove,setOnlyAbove]=useState(false);
+  const alive=useRef(true),request=useRef(0);
+  useEffect(()=>{alive.current=true;const timer=setInterval(()=>setNow(new Date()),60000);return()=>{alive.current=false;request.current++;clearInterval(timer);};},[]);
+  const instant=fixed||now;
+  const data=useMemo(()=>planetEphemeris(instant,observer),[instant,observer]);
+  const chosen=data.find(p=>p.body===selected)!;
+  const events=useMemo(()=>nextRiseSet(selected,instant,observer),[selected,instant,observer]);
+  const above=data.filter(p=>p.altitude>0),retro=data.filter(p=>p.motion==='retrograde');
+  const sun=data[0];
+  const num=(n:number,d=1)=>n.toLocaleString('fa-IR',{maximumFractionDigits:d});
+  const timestamp=(d:Date)=>new Intl.DateTimeFormat('fa-IR',{timeZone:observer.zone,dateStyle:'medium',timeStyle:'short'}).format(d);
+  const degrees=(n:number)=>{const total=Math.floor(n*60),degree=Math.floor(total/60),minute=total%60;return `${num(degree,0)}° ${num(minute,0)}′`;};
+  function apply(o:Observer){if(!validObserver(o)){setError('عرض، طول یا منطقهٔ زمانی معتبر نیست.');return;}setObserver(o);setLat(String(o.latitude));setLon(String(o.longitude));setZone(o.zone);setError('');setStatus('موقعیت اعمال شد.');try{localStorage.setItem('planetary_observer_v1',JSON.stringify(o));}catch{setStatus('اعمال شد؛ ذخیره‌سازی مرورگر در دسترس نیست.');}}
+  function locate(){if(!navigator.geolocation){setError('مرورگر موقعیت‌یابی ندارد؛ مختصات را دستی وارد کنید.');return;}const id=++request.current;setLocating(true);setError('');navigator.geolocation.getCurrentPosition(p=>{if(!alive.current||request.current!==id)return;try{apply({latitude:p.coords.latitude,longitude:p.coords.longitude,zone:autoZone?tzLookup(p.coords.latitude,p.coords.longitude):zone,name:'موقعیت دستگاه'});}catch{setError('تشخیص منطقهٔ زمانی ناموفق بود.');}setLocating(false);},()=>{if(!alive.current||request.current!==id)return;setLocating(false);setError('موقعیت‌یابی ممکن نشد؛ موقعیت قبلی حفظ شد.');},{timeout:15000,maximumAge:60000,enableHighAccuracy:true});}
+  function download(){const rows=[['body','utc','timezone','latitude','longitude','altitude_deg','azimuth_deg','ra_hours','dec_deg','ecliptic_longitude_deg','distance_au','speed_deg_day'],...data.map(p=>[p.body,instant.toISOString(),observer.zone,observer.latitude,observer.longitude,p.altitude,p.azimuth,p.ra,p.dec,p.longitude,p.distanceAU,p.speed])];const blob=new Blob([rows.map(row=>row.join(',')).join('\n')],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='planet-positions.csv';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+  return <section className="ephemeris-panel" dir="rtl" aria-label="رصدخانهٔ موقعیت سیارات">
+    <header className="eph-heading"><div><span className="eph-kicker">SKY EPHEMERIS / رصدخانهٔ مختصات</span><h2><Orbit/> موقعیت سیارات</h2><p>جایگاه اجرام در آسمانِ شما؛ محاسبه‌شده، نه پاسخ هوش مصنوعی</p></div><div className="eph-place"><MapPin size={15}/><strong>{observer.name}</strong><small dir="ltr">{observer.zone}</small></div></header>
+    <details className="eph-settings"><summary>موقعیت ناظر و منطقهٔ زمانی <span>دستی / خودکار</span></summary><form onSubmit={e=>{e.preventDefault();if(!lat.trim()||!lon.trim()){setError('مختصات را کامل وارد کنید.');return;}try{const latitude=Number(lat),longitude=Number(lon);apply({latitude,longitude,zone:autoZone?tzLookup(latitude,longitude):zone,name:'موقعیت دستی'});}catch{setError('مختصات یا منطقهٔ زمانی نامعتبر است.');}}}>
+      <label>عرض جغرافیایی<input aria-label="عرض ناظر سیارات" dir="ltr" type="number" min="-90" max="90" step="any" required disabled={locating} value={lat} onChange={e=>setLat(e.target.value)}/></label><label>طول جغرافیایی<input aria-label="طول ناظر سیارات" dir="ltr" type="number" min="-180" max="180" step="any" required disabled={locating} value={lon} onChange={e=>setLon(e.target.value)}/></label><label>منطقهٔ زمانی<input aria-label="منطقهٔ زمانی سیارات" dir="ltr" disabled={autoZone||locating} value={zone} onChange={e=>setZone(e.target.value.trim())}/></label><button type="submit" disabled={locating}>اعمال موقعیت</button><label className="eph-check"><input type="checkbox" checked={autoZone} disabled={locating} onChange={e=>setAutoZone(e.target.checked)}/>تشخیص منطقهٔ زمانی از مختصات</label><button type="button" disabled={locating} onClick={locate}><LocateFixed size={15}/>{locating?'در حال دریافت…':'تشخیص موقعیت من'}</button><button type="button" disabled={locating} onClick={()=>apply(DEFAULT_OBSERVER)}>تهران</button></form>{error&&<p role="alert">{error}</p>}{status&&<p role="status">{status}</p>}<p>مختصات ناظر با ساعت سیاره‌ای و وضعیت ماه در همین مرورگر مشترک است. موقعیت بدون اجازهٔ شما دریافت نمی‌شود.</p></details>
+    <div className="eph-timebar"><Clock3 size={16}/><div><strong>{timestamp(instant)}</strong><span>{fixed?'زمان انتخاب‌شده':'اکنون · به‌روزرسانی هر دقیقه'} · به وقت محل</span></div><form onSubmit={e=>{e.preventDefault();try{if(!input)throw new Error();const d=zonedInput(input,observer.zone);if(d.getUTCFullYear()<1900||d.getUTCFullYear()>2100)throw new Error();setFixed(d);setError('');}catch{setError('زمان نامعتبر یا در شکاف تغییر ساعت تابستانی است؛ تاریخ ۱۹۰۰ تا ۲۱۰۰ انتخاب کنید.');}}}><label>زمان محلی (میلادی)<input type="datetime-local" aria-label="زمان محلی موقعیت سیارات" min="1900-01-01T00:00" max="2100-12-31T23:59" value={input} onChange={e=>setInput(e.target.value)}/></label><button type="submit">محاسبه</button></form><button type="button" onClick={()=>setFixed(new Date(instant.getTime()-3600000))}>۱ ساعت قبل</button><button type="button" onClick={()=>setFixed(new Date(instant.getTime()+3600000))}>۱ ساعت بعد</button><button type="button" onClick={()=>{setFixed(null);setInput('');setError('');}}>اکنون</button></div>
+    {error&&<p className="eph-alert" role="status">{error}</p>}
+    <div className="eph-stats"><div><strong>{num(above.length,0)}</strong><span>جرم بالای افق</span></div><div><strong>{num(retro.length,0)}</strong><span>حرکت رجعی ظاهری</span></div><div><strong>{sun.altitude>0?'روز':sun.altitude> -18?'گرگ‌ومیش':'شب نجومی'}</strong><span>بر اساس ارتفاع خورشید</span></div><button type="button" onClick={download}><Download size={15}/> خروجی CSV</button></div>
+    <div className="eph-observatory"><div className="eph-sky"><div className="eph-map-title"><Compass size={17}/><h3>نقشهٔ افق ناظر</h3><span>شمال بالا · شرق راست</span></div><svg viewBox="0 0 400 400" role="img" aria-label="نقشهٔ سمت و ارتفاع اجرام بالای افق؛ اجرام را از فهرست انتخاب کنید"><circle cx="200" cy="200" r="165" fill="#0b1b29" stroke="#a3c4d445"/>{[55,110].map(r=><circle key={r} cx="200" cy="200" r={r} fill="none" stroke="#9ebed326" strokeDasharray="3 6"/>)}<line x1="35" x2="365" y1="200" y2="200" stroke="#9ebed31c"/><line x1="200" x2="200" y1="35" y2="365" stroke="#9ebed31c"/>{[['شمال',200,19],['شرق',383,205],['جنوب',200,389],['غرب',17,205]].map(([name,x,y])=><text key={name} x={x} y={y} textAnchor="middle" fill="#92acbd" fontSize="11">{name}</text>)}<text x="205" y="195" fill="#829eaf" fontSize="9">سمت‌الرأس</text><text x="203" y="47" fill="#829eaf" fontSize="8">افق ۰°</text>{above.map((p,i)=>{const radius=(90-p.altitude)/90*165,angle=p.azimuth*Math.PI/180,x=200+Math.sin(angle)*radius,y=200-Math.cos(angle)*radius;return <g key={p.body}><circle cx={x} cy={y} r={p.body===selected?8:4} fill={p.color} stroke={p.body===selected?'#e4eff5':'none'} strokeWidth="1.5"/><text x={x+(i%2?12:-12)} y={y+(i%2?-9:15)} textAnchor={i%2?'start':'end'} fill={p.color} fontSize="10">{p.name}</text></g>;})}</svg><p>نقشهٔ سمت–ارتفاع است، نه تصویر منظومه. اجرام زیر افق روی این نقشه رسم نمی‌شوند.</p></div>
+      <article className="eph-focus"><span className="eph-kicker">OBJECT INSPECTOR / جزئیات جرم</span><nav aria-label="انتخاب جرم آسمانی">{data.map(p=><button key={p.body} type="button" title={p.name} aria-label={p.name} aria-pressed={selected===p.body} onClick={()=>setSelected(p.body)} style={{color:p.color}}>{p.symbol}</button>)}</nav><div className="eph-object-title"><b style={{color:chosen.color}}>{chosen.symbol}</b><div><h3>{chosen.name}</h3><span>{chosen.altitude>0?'بالای افق':'زیر افق'} · {directionName(chosen.azimuth)}</span></div></div><dl><div><dt>ارتفاع از افق</dt><dd>{num(chosen.altitude)}°</dd></div><div><dt>سمت از شمال</dt><dd>{num(chosen.azimuth)}°</dd></div><div><dt>بُعد (RA)</dt><dd>{num(chosen.ra,3)} ساعت</dd></div><div><dt>میل (Dec)</dt><dd dir="ltr">{num(chosen.dec,2)}°</dd></div><div><dt>فاصله از زمین</dt><dd>{chosen.body===Body.Moon?`${num(chosen.distanceKm,0)} کیلومتر`:`${num(chosen.distanceAU,3)} AU`}</dd></div><div><dt>حرکت طول دایرةالبروجی</dt><dd>{chosen.motion==='retrograde'?'رجعی':chosen.motion==='stationary'?'نزدیک ایست':'مستقیم'}</dd></div></dl><div className="eph-rise"><p><ArrowUpRight size={15}/>طلوع بعدی <strong>{events.rise?timestamp(events.rise):'تا ۴۸ ساعت یافت نشد'}</strong></p><p><ArrowDownRight size={15}/>غروب بعدی <strong>{events.set?timestamp(events.set):'تا ۴۸ ساعت یافت نشد'}</strong></p></div><p className="eph-hint"><Telescope size={15}/>{chosen.body===Body.Sun?'هرگز بدون فیلتر خورشیدی استاندارد مستقیم یا با ابزار به خورشید نگاه نکنید.':chosen.altitude<=0?'در زمان انتخاب‌شده زیر افق است.':sun.altitude>0?'بالای افق است، اما روشنایی روز می‌تواند مانع مشاهده باشد.':chosen.body===Body.Uranus||chosen.body===Body.Neptune?'برای مشاهده معمولاً ابزار رصدی و نقشهٔ دقیق لازم است.':'بالای افق است؛ ابر، غبار و نزدیکی به خورشید همچنان بر رصد اثر دارند.'}</p></article>
+    </div>
+    <section className="eph-table-section"><div className="eph-table-title"><h3>جدول مختصات و حرکت</h3><label><input type="checkbox" checked={onlyAbove} onChange={e=>setOnlyAbove(e.target.checked)}/>فقط بالای افق</label></div><div className="eph-table-scroll"><table><caption className="eph-sr">موقعیت محاسبه‌شدهٔ اجرام برای {timestamp(instant)}</caption><thead><tr><th scope="col">جرم</th><th scope="col">افق</th><th scope="col">سمت</th><th scope="col">برج استوایی</th><th scope="col">درجه در برج</th><th scope="col">حرکت ظاهری</th><th scope="col">سرعت °/روز</th></tr></thead><tbody>{data.filter(p=>!onlyAbove||p.altitude>0).map(p=><tr key={p.body} className={p.body===selected?'is-selected':''}><th scope="row"><button type="button" onClick={()=>setSelected(p.body)}><span style={{color:p.color}}>{p.symbol}</span>{p.name}</button></th><td className={p.altitude>0?'eph-up':'eph-down'}>{num(p.altitude)}°</td><td>{num(p.azimuth)}°</td><td>{zodiacNames[p.sign]}</td><td>{degrees(p.longitude%30)}</td><td>{p.motion==='retrograde'?'رجعی':p.motion==='stationary'?'نزدیک ایست':'مستقیم'}</td><td dir="ltr">{num(p.speed,3)}</td></tr>)}</tbody></table>{onlyAbove&&above.length===0&&<p>هیچ‌یک از اجرام این فهرست بالای افق نیستند.</p>}</div></section>
+    <details className="eph-guide"><summary>راهنمای علمی مختصات و خواندن جدول</summary><p>ارتفاع از ۹۰− تا ۹۰+ درجه است؛ مقدار مثبت یعنی بالای افق هندسیِ اصلاح‌شده با شکست استاندارد جو. سمت از شمال و در جهت عقربهٔ ساعت است: شرق ۹۰، جنوب ۱۸۰، غرب ۲۷۰ درجه.</p><p>مختصات افقی و بُعد و میل برای ناظر روی زمین محاسبه می‌شوند. طول و عرض دایرةالبروجی و فاصله، زمین‌مرکزی‌اند. «برج استوایی» یکی از ۱۲ بخش مساوی ۳۰ درجه‌ای از اعتدال بهاری است؛ با صورت فلکی واقعی یا نظام بروج ثابت (سایدریال) یکسان نیست.</p><p>رجعی، عقب‌رفتن ظاهری طول دایرةالبروجی از دید زمین است؛ سیاره واقعاً مسیر مدارش را برعکس نمی‌کند. سرعت از اختلاف محاسبه در نیم‌روز قبل و بعد به دست می‌آید؛ «نزدیک ایست» یعنی قدرمطلق سرعت کمتر از ۰٫۰۰۵ درجه در روز.</p><p>محاسبات با Astronomy Engine داخل مرورگر، بدون درخواست هوش مصنوعی انجام می‌شوند. افق هموار، ارتفاع ناظر صفر و شکست استاندارد فرض شده‌اند؛ رؤیت قطعی یا دقت ابزار ناوبری تضمین نمی‌شود. زمان‌های مبهمِ تکرارشونده در پایان ساعت تابستانی ممکن است یکی از دو رخداد محلی را انتخاب کنند؛ زمان UTC خروجی CSV مشخص است.</p><p>نام برج‌ها برای توصیف مختصات حفظ شده‌اند؛ از موقعیت سیارات نمی‌توان نتیجهٔ علمی دربارهٔ سرنوشت، سلامت یا بازار گرفت. هیچ ساعت خورشیدی، ماه یا ساعت اصلی در این بازطراحی تغییر نکرده است.</p><small dir="ltr">UTC: {instant.toISOString()} · Local: {wallClock(instant,observer.zone)}</small></details>
+  </section>;
+}

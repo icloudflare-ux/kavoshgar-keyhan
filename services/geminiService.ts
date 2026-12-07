@@ -1,14 +1,10 @@
-import { GoogleGenAI, Type, GenerateContentResponse } from "@google/genai";
-import { Profile, BirthChartData, FamousPerson, NatalChartData, Aspect, PlanetPosition, Transit, EphemerisData, EsotericRulers, CleansingRitual, TradingDayAnalysis } from "../types";
+import type { GenerateContentResponse } from "@google/genai";
+import { requestAI, announceAIParseError } from './aiRequest';
+// JSON schema values; the SDK and API key remain server-side.
+const Type = { OBJECT: 'OBJECT', STRING: 'STRING', ARRAY: 'ARRAY', NUMBER: 'NUMBER', INTEGER: 'INTEGER' } as const;
+import { Profile, NatalChartData, Aspect, PlanetPosition, Transit, EphemerisData, EsotericRulers, CleansingRitual, TradingDayAnalysis } from "../types";
 
 const model = 'gemini-3-flash-preview';
-const GEMINI_API_KEY = 'AIzaSyCt918m61hEJ7XsK3DBi4dcu3iARBdplMk';
-
-// Singleton AI instance
-let ai: GoogleGenAI | null = null;
-
-const CONFIGURATION_ERROR_MESSAGE = "خطای پیکربندی: کلید API در محیط برنامه تنظیم نشده است. لطفاً با مدیر سیستم تماس بگیرید.";
-
 // A collection of pre-defined, uplifting messages to use when the API fails or is rate-limited.
 const fallbackAdvices = [
     "امروز فرصتی است برای درخشش شما. از آن نهایت استفاده را ببرید.",
@@ -18,56 +14,22 @@ const fallbackAdvices = [
     "یک عمل نیک کوچک، می‌تواند بازتابی بزرگ در کائنات داشته باشد."
 ];
 
-const getAi = (): GoogleGenAI | null => {
-    if (ai) return ai;
-    const apiKey = GEMINI_API_KEY;
-    if (!apiKey) {
-        console.error("Gemini API Key is not set.");
-        return null;
-    }
-    ai = new GoogleGenAI({ apiKey });
-    return ai;
-};
-
-// PRIVATE HELPER for retry logic with exponential backoff
-const _generateContentWithRetry = async (
-    params: { model: string; contents: any; config?: any },
-    retries = 3,
-    delay = 2000 // Start with a 2-second delay
-): Promise<GenerateContentResponse> => {
-    const aiInstance = getAi();
-    if (!aiInstance) {
-        throw new Error(CONFIGURATION_ERROR_MESSAGE);
-    }
-    try {
-        const response = await aiInstance.models.generateContent(params);
-        return response;
-    } catch (error: any) {
-        // Check for specific retryable error codes from Google API or general network issues
-        const isRetryable = error.message.includes('429') || error.message.includes('503') || error.message.includes('500');
-        
-        if (retries > 0 && isRetryable) {
-            console.warn(`API call failed with retryable error. Retrying in ${delay / 1000}s... (${retries} retries left)`);
-            await new Promise(res => setTimeout(res, delay + Math.random() * 1000)); // Add jitter
-            return _generateContentWithRetry(params, retries - 1, delay * 2); // Exponential backoff
-        } else {
-            console.error("API call failed after all retries or with a non-retryable error:", error.message);
-            throw error;
-        }
-    }
-};
+// Shared authenticated transport: bounded waits and visible, actionable errors.
+const _generateContentWithRetry = requestAI;
 
 const _parseGeminiJsonResponse = (response: GenerateContentResponse): any | null => {
     const jsonText = response.text;
     if (!jsonText) {
-        console.error("No content received from Gemini API for JSON parsing.");
+        announceAIParseError();
+        console.error("No content received from AI API for JSON parsing.");
         return null;
     }
     try {
         const cleanJsonText = jsonText.trim().replace(/^```json\s*|```$/g, '');
         return JSON.parse(cleanJsonText);
     } catch (error: any) {
-        console.error("Failed to parse JSON from Gemini response:", error.message, "Raw text:", jsonText);
+        announceAIParseError();
+        console.error("AI JSON response could not be parsed.");
         return null;
     }
 };

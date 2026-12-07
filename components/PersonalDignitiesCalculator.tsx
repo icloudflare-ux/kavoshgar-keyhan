@@ -9,8 +9,6 @@ import FormattedReading from './common/FormattedReading';
 import ResultActions from './common/ResultActions';
 import { Profile } from '../types';
 import FormulaExplanation from './common/FormulaExplanation';
-import { useAuth } from '../contexts/AuthContext';
-import BlurPreview from './common/BlurPreview';
 import { CosmicLibraryContext } from '../contexts/CosmicLibraryContext';
 import useUnlockOnScroll from '../hooks/useUnlockOnScroll';
 
@@ -25,7 +23,6 @@ const PersonalDignitiesCalculator: React.FC<PersonalDignitiesCalculatorProps> = 
   const [analysis, setAnalysis] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { isPremium } = useAuth();
   const libraryContext = useContext(CosmicLibraryContext);
   const cardRef = useRef<HTMLDivElement>(null);
   useUnlockOnScroll(cardRef, 'esoteric_planets');
@@ -106,14 +103,14 @@ const PersonalDignitiesCalculator: React.FC<PersonalDignitiesCalculatorProps> = 
 
            {analysis && (
             <div className="mt-8 animate-fade-in">
-                <BlurPreview isLocked={!isPremium}>
+                <>
                     <div className="bg-black/40 rounded-lg p-6 min-h-[300px] flex flex-col border border-slate-800 printable-content">
                         <div className="flex-grow">
                             <FormattedReading text={analysis} />
                         </div>
                         <ResultActions textToCopy={analysis} />
                     </div>
-                </BlurPreview>
+                </>
                 <div className="text-center mt-6">
                      <button onClick={() => setAnalysis('')} className="bg-slate-700 hover:bg-slate-600 text-white font-bold py-2 px-6 rounded-lg transition-colors duration-300">{"تحلیل جدید"}</button>
                 </div>

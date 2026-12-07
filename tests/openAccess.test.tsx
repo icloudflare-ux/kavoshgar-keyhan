@@ -1,0 +1,10 @@
+import {afterEach,expect,it} from 'vitest';
+import {cleanup,render,screen} from '@testing-library/react';
+import {useContext} from 'react';
+import BlurPreview from '../components/common/BlurPreview';
+import PremiumFeatureWrapper from '../components/common/PremiumFeatureWrapper';
+import {CosmicLibraryProvider,CosmicLibraryContext} from '../contexts/CosmicLibraryContext';
+import {cosmicLibraryData} from '../data/cosmicLibraryData';
+afterEach(cleanup);
+it('never hides legacy premium content even when the old lock prop is true',()=>{render(<PremiumFeatureWrapper title="آزمایش" icon=""><BlurPreview isLocked={true}><p>محتوای کامل</p></BlurPreview></PremiumFeatureWrapper>);expect(screen.getByText('محتوای کامل')).toBeInTheDocument();expect(screen.queryByText(/باز کردن قفل/)).not.toBeInTheDocument();});
+it('unlocks every library chapter even with an older limited local preference',()=>{localStorage.setItem('cosmic_library_unlocked_chapters',JSON.stringify(['intro']));function Probe(){const c=useContext(CosmicLibraryContext);return <p>{cosmicLibraryData.every(ch=>c?.unlockedChapters.has(ch.id))?'همه باز':'قفل'}</p>;}render(<CosmicLibraryProvider><Probe/></CosmicLibraryProvider>);expect(screen.getByText('همه باز')).toBeInTheDocument();localStorage.removeItem('cosmic_library_unlocked_chapters');});

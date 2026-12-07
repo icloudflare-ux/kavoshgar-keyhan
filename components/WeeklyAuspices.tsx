@@ -1,58 +1,15 @@
-
-import React, { useRef } from 'react';
-import Card from './common/Card';
+import { useState } from 'react';
+import { CalendarDays } from 'lucide-react';
+import PersonalToolFrame from './common/PersonalToolFrame';
 import { useWeeklyAuspicesData } from '../data/weeklyAuspicesData';
-import useUnlockOnScroll from '../hooks/useUnlockOnScroll';
-
-const DayCard: React.FC<ReturnType<typeof useWeeklyAuspicesData>[0]> = ({ day, type, description, icon, color, planet }) => {
-  const typeColor = color === 'green' ? 'text-green-400' : 'text-red-400';
-  const borderColor = color === 'green' ? 'border-green-500/50' : 'border-red-500/50';
-
-  return (
-    <div className={`bg-slate-800/50 p-6 rounded-lg border-t-4 ${borderColor} flex flex-col h-full transition-transform duration-300 hover:-translate-y-1`}>
-      <div className="flex items-center justify-between mb-3">
-        <h4 className="text-3xl font-lalezar text-white">{day}</h4>
-        <span className={`text-2xl ${typeColor}`}>{icon}</span>
-      </div>
-      <p className={`text-lg font-bold mb-3 ${typeColor}`}>{type}</p>
-      
-      <div className="border-t border-b border-slate-700/50 my-3 py-2 text-center">
-        <span className="text-gray-400 text-sm">{"کوکب حاکم"}: </span>
-        <strong className="text-indigo-300 font-semibold tracking-wide">{planet}</strong>
-      </div>
-      
-      <p className="text-gray-300 font-tanha leading-relaxed flex-grow">{description}</p>
-    </div>
-  );
-};
-
-const WeeklyAuspices: React.FC = () => {
-  const weeklyData = useWeeklyAuspicesData();
-  const sectionRef = useRef<HTMLElement>(null);
-  useUnlockOnScroll(sectionRef, 'mundane_astrology');
-
-  return (
-    <section id="weekly-auspices" ref={sectionRef} role="region" aria-labelledby="weekly-auspices-title">
-      <h3 id="weekly-auspices-title" className="text-4xl md:text-5xl font-bold text-center mb-12 font-lalezar tracking-wider bg-gradient-to-r from-purple-400 to-pink-500 text-transparent bg-clip-text">
-        {"سعد و نحس ایام هفته"}
-      </h3>
-      <Card>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-          {weeklyData.map(day => <DayCard key={day.day} {...day} />)}
-        </div>
-
-        <div className="mt-12 border-t border-slate-700/50 pt-8 text-gray-300 font-tanha prose prose-lg prose-invert max-w-none">
-            <h4 className="text-2xl font-lalezar text-indigo-300">{"نتیجه‌گیری و کاربرد"}</h4>
-            <p>
-                {"این تقسیم‌بندی به شما کمک می‌کند تا انرژی کلی هر روز را درک کنید. روزهای سعد برای شروع کارها، قرارهای مهم و امور مثبت مناسب‌ترند، در حالی که در روزهای نحس بهتر است بیشتر به امور جاری پرداخته و از شروع کارهای اساسی پرهیز کرد."}
-            </p>
-            <p className="font-semibold text-cyan-400 text-lg">
-                {"البته به یاد داشته باشید که این یک راهنمای کلی است و عوامل دیگری مانند ساعات سیارات و وضعیت ماه نیز در تعیین بهترین زمان برای یک کار مؤثر هستند."}
-            </p>
-        </div>
-      </Card>
-    </section>
-  );
-};
-
-export default WeeklyAuspices;
+const glyphs=['♄','☉','☽','♂','☿','♃','♀'];
+export default function WeeklyAuspices(){
+  const data=useWeeklyAuspicesData(),[selected,setSelected]=useState(0),day=data[selected];
+  return <PersonalToolFrame title="تقویم سنتی هفته" eyebrow="SEVEN DAYS / هفت روز و هفت کوکب" description="راهنمای تعاملی نسبت روزها و سیاره‌ها در روایت‌های تاریخی">
+    <div className="pp-day-tabs" role="group" aria-label="انتخاب روز هفته">{data.map((d,i)=><button key={d.day} type="button" aria-pressed={selected===i} onClick={()=>setSelected(i)}><span>{glyphs[i]}</span>{d.day}</button>)}</div>
+    <div className="pp-feature"><span className="pp-feature-symbol">{glyphs[selected]}</span><div><span className="pp-kicker">روایت سنتی / نه پیش‌بینی</span><h3>{day.day} · {day.planet}</h3><p>توصیف در این مکتب: <strong>{day.type}</strong></p></div></div>
+    <article className="pp-reading" aria-live="polite"><h3><CalendarDays size={18}/> خوانش روز انتخاب‌شده</h3><p>{day.description}</p><small>این متن بازتاب باور سنتی است؛ «مناسب» در آن به معنی توصیهٔ علمی یا پزشکی نیست.</small></article>
+    <section className="pp-section"><h3>نمای هفتگی</h3><div className="pp-mini-grid">{data.map((d,i)=><button key={d.day} type="button" onClick={()=>setSelected(i)} aria-pressed={selected===i}><b>{glyphs[i]}</b><strong>{d.day}</strong><span>{d.planet}</span><small>{d.type}</small></button>)}</div></section>
+    <details className="pp-guide"><summary>این ابزار چه تحلیلی ارائه می‌کند؟</summary><p>این ابزار راهنمای محلی و ثابت است و برای نمایش مطالب به اینترنت یا هوش مصنوعی نیاز ندارد. انتخاب روز، متن مرتبط را نشان می‌دهد؛ پیش‌بینی رویداد شخصی یا تعیین زمان پزشکی و سرمایه‌گذاری انجام نمی‌شود.</p><p>روزهای هفته ذاتاً خوب یا بد نیستند. از این دسته‌بندی می‌توان برای مطالعهٔ تاریخ فرهنگ استفاده کرد، نه تعویق درمان یا تصمیم‌های ضروری.</p></details>
+  </PersonalToolFrame>;
+}
