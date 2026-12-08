@@ -1,7 +1,7 @@
-import { validAIRequest } from '../server/aiValidation';
-import { requireQuota } from '../server/quota';
+import { validAIRequest } from '../server/aiValidation.js';
+import { requireQuota } from '../server/quota.js';
 import { GoogleGenAI } from '@google/genai';
-import { requireUser } from '../server/auth';
+import { requireUser } from '../server/auth.js';
 
 export default async function handler(request: any, response: any) {
   response.setHeader('Cache-Control', 'no-store');

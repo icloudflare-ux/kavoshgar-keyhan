@@ -1,5 +1,5 @@
-import { requireQuota } from '../server/quota';
-import { requireUser } from "../server/auth";
+import { requireQuota } from '../server/quota.js';
+import { requireUser } from "../server/auth.js";
 // --- Moon Phase Calculation Logic (needed for signal strength) ---
 const LUNAR_CYCLE_DAYS = 29.53;
 const NEW_MOON_REFERENCE_UTC = new Date('2024-01-11T11:57:00Z').getTime();
