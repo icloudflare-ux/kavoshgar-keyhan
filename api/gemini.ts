@@ -24,6 +24,20 @@ export default async function handler(request: any, response: any) {
   if (!await requireQuota(request, response, 'gemini')) return;
   try {
     const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+    if (process.env.GEMINI_API_MODE === 'interactions') {
+      const interaction = await ai.interactions.create({
+        model: process.env.GEMINI_MODEL || 'models/gemini-4-hydrogen',
+        input: contents,
+        store: false,
+        ...(config?.responseMimeType ? { response_format: { type: 'text' as const, mime_type: config.responseMimeType, schema: config.responseSchema } } : {}),
+        generation_config: { max_output_tokens: 8192 },
+      }, { timeout: 18000, maxRetries: 0 });
+      const text = (interaction.steps || []).flatMap(step =>
+        step.type === 'model_output' ? (step.content || []).flatMap(content =>
+          content.type === 'text' ? [content.text] : []) : []).join('\n');
+      if (!text.trim()) throw new Error('Empty model output');
+      return response.status(200).json({ text });
+    }
     const result = await ai.models.generateContent({
       model: process.env.GEMINI_MODEL || 'gemini-3-flash-preview',
       contents,

@@ -1,9 +1,9 @@
 const quota = vi.hoisted(() => vi.fn());
 vi.mock('../server/quota', () => ({ requireQuota: quota }));
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-const { requireUser, generateContent } = vi.hoisted(() => ({ requireUser: vi.fn(), generateContent: vi.fn() }));
+const { requireUser, generateContent, createInteraction } = vi.hoisted(() => ({ requireUser: vi.fn(), generateContent: vi.fn(), createInteraction: vi.fn() }));
 vi.mock('../server/auth', () => ({ requireUser }));
-vi.mock('@google/genai', () => ({ GoogleGenAI: class { models = { generateContent }; } }));
+vi.mock('@google/genai', () => ({ GoogleGenAI: class { models = { generateContent }; interactions = { create: createInteraction }; } }));
 import gemini from '../api/gemini';
 import telegram from '../api/send-telegram';
 
@@ -88,4 +88,13 @@ it('logs only allowlisted diagnostics and returns a safe tracking reference on p
   expect(JSON.stringify(log.mock.calls)).not.toMatch(/secret-test-key|private prompt|private-user|private stack/);
   expect(res.json).toHaveBeenCalledWith({error:'AI service unavailable.',reference:record.reference});
  }finally{log.mockRestore();}
+});
+
+it('supports opt-in interactions without storing inputs or using search tools',async()=>{
+ vi.stubEnv('GEMINI_API_KEY','test');vi.stubEnv('GEMINI_API_MODE','interactions');vi.stubEnv('GEMINI_MODEL','models/gemini-4-hydrogen');
+ requireUser.mockResolvedValue({id:'user'});
+ createInteraction.mockResolvedValue({steps:[{type:'thought',content:[{type:'text',text:'hidden'}]},{type:'model_output',content:[{type:'text',text:'سلام'}]}]});
+ const res=response();await gemini({method:'POST',body:{contents:'hello'}},res);
+ expect(generateContent).not.toHaveBeenCalled();expect(createInteraction).toHaveBeenCalledWith(expect.objectContaining({store:false,model:'models/gemini-4-hydrogen',input:'hello'}),{timeout:18000,maxRetries:0});
+ expect(res.json).toHaveBeenCalledWith({text:'سلام'});
 });
