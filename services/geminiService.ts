@@ -34,28 +34,9 @@ const _parseGeminiJsonResponse = (response: GenerateContentResponse): any | null
     }
 };
 
-export const generateWelcomeMessage = async (userName: string, ascendantSign: string): Promise<string> => {
-    const prompt = `
-        **Role:** You are a wise and welcoming astrologer.
-        **Task:** Write a very short (one sentence, max 15 words) personalized and uplifting welcome message for a user.
-        **User Info:**
-        - Name: ${userName}
-        - Ascendant Sign: ${ascendantSign}
-
-        **Instructions:**
-        - Address the user by their name, "${userName}".
-        - The message should be positive and encouraging.
-        - Subtly hint at an astrological theme related to their ascendant sign (${ascendantSign}) or a positive transit of the day without getting technical. For example, "امروز ماه با طالع شما در زاویه خوبی است" or "انرژی امروز برای خلاقیت شما مناسب است".
-        - **CRITICAL INSTRUCTION: Your entire response must be in the Persian language.**
-    `;
-
-    try {
-        const response = await _generateContentWithRetry({ model, contents: prompt, config: { temperature: 0.9 } });
-        return response.text || `خوش آمدی ${userName}! روزی پر از انرژی برایت آرزومندم.`;
-    } catch (error: any) {
-        console.error("Error generating welcome message:", error.message);
-        return `خوش آمدی ${userName}!`;
-    }
+// Local greeting: never spend provider quota during login or render.
+export const generateWelcomeMessage = async (userName: string, _ascendantSign: string): Promise<string> => {
+    return `خوش آمدی ${userName}! کاوش تازه‌ای در آسمان آغاز کن.`;
 };
 
 

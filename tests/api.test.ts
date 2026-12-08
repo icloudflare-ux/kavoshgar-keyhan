@@ -84,7 +84,7 @@ it('logs only allowlisted diagnostics and returns a safe tracking reference on p
   await gemini({method:'POST',body:{contents:'private prompt'}},res);
   expect(res.status).toHaveBeenCalledWith(502);
   const record=JSON.parse(log.mock.calls[0][0]);
-  expect(record).toEqual({event:'gemini_upstream_failure',reference:expect.any(String),providerStatus:403,category:'provider_auth_or_permission'});
+  expect(record).toEqual({event:'gemini_upstream_failure',reference:expect.any(String),apiMode:'generateContent',providerStatus:403,category:'provider_auth_or_permission'});
   expect(JSON.stringify(log.mock.calls)).not.toMatch(/secret-test-key|private prompt|private-user|private stack/);
   expect(res.json).toHaveBeenCalledWith({error:'AI service unavailable.',reference:record.reference});
  }finally{log.mockRestore();}

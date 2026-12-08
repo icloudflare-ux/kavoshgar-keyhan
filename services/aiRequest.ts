@@ -14,13 +14,13 @@ function statusMessage(status:number){
   if(status===503)return 'سرویس تحلیل موقتاً در دسترس نیست یا پیکربندی نشده است.';
   return 'دریافت تحلیل از سرور ناموفق بود؛ دوباره تلاش کنید.';
 }
-export async function requestAI(params:{model:string;contents:unknown;config?:unknown},retries=1,delay=1000):Promise<GenerateContentResponse>{
+export async function requestAI(params:{model:string;contents:unknown;config?:unknown},_retries=0,_delay=1000):Promise<GenerateContentResponse>{
   const id=++serial;announceAIStatus({id,phase:'loading',message:'در حال دریافت تحلیل آنلاین…'});
   try{
     const sessionResult=await supabase.auth.getSession();
     const session=sessionResult.data.session;
     if(!session)throw new AIRequestError('برای تحلیل آنلاین ابتدا وارد حساب شوید.',401);
-    for(let attempt=0;;attempt++){
+    {
       const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
       try{
         const response=await fetch('/api/gemini',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${session.access_token}`},body:JSON.stringify(params),signal:controller.signal});
@@ -30,9 +30,6 @@ export async function requestAI(params:{model:string;contents:unknown;config?:un
         announceAIStatus({id,phase:'success',message:'متن از سرویس دریافت شد؛ صحت محتوای آن نیازمند بررسی است.'});
         return result as GenerateContentResponse;
       }catch(error){
-        if(error instanceof AIRequestError&&[429,500,502,503].includes(error.status)&&attempt<Math.min(retries,2)){
-          clearTimeout(timer);await new Promise(resolve=>setTimeout(resolve,Math.min(delay*2**attempt,4000)));continue;
-        }
         if(controller.signal.aborted||(error instanceof Error&&error.name==='AbortError'))throw new AIRequestError('زمان انتظار سرویس تمام شد؛ دوباره تلاش کنید.');
         if(error instanceof AIRequestError)throw error;
         throw new AIRequestError('ارتباط با سرویس یا خواندن پاسخ ممکن نشد؛ اتصال و سرور را بررسی کنید.');

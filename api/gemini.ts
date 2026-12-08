@@ -52,7 +52,7 @@ export default async function handler(request: any, response: any) {
     return response.status(200).json({ text: result.text });
   } catch (error: unknown) {
     const reference = randomUUID();
-    console.error(JSON.stringify({ event: 'gemini_upstream_failure', reference, ...safeAIDiagnostic(error) }));
+    console.error(JSON.stringify({ event: 'gemini_upstream_failure', reference, apiMode: process.env.GEMINI_API_MODE === 'interactions' ? 'interactions' : 'generateContent', ...safeAIDiagnostic(error) }));
     response.setHeader('X-AI-Error-Reference', reference);
     return response.status(502).json({ error: 'AI service unavailable.', reference });
   }
