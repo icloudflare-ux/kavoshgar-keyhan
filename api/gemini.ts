@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+import { safeAIDiagnostic } from '../server/aiDiagnostics.js';
 import { validAIRequest } from '../server/aiValidation.js';
 import { requireQuota } from '../server/quota.js';
 import { GoogleGenAI } from '@google/genai';
@@ -34,7 +36,10 @@ export default async function handler(request: any, response: any) {
       },
     });
     return response.status(200).json({ text: result.text });
-  } catch {
-    return response.status(502).json({ error: 'AI service unavailable.' });
+  } catch (error: unknown) {
+    const reference = randomUUID();
+    console.error(JSON.stringify({ event: 'gemini_upstream_failure', reference, ...safeAIDiagnostic(error) }));
+    response.setHeader('X-AI-Error-Reference', reference);
+    return response.status(502).json({ error: 'AI service unavailable.', reference });
   }
 }

@@ -73,3 +73,19 @@ describe('API authorization and validation', () => {
     expect(res.json).toHaveBeenCalledWith({ text: 'answer' });
   });
 });
+
+it('logs only allowlisted diagnostics and returns a safe tracking reference on provider failure', async()=>{
+ vi.stubEnv('GEMINI_API_KEY','secret-test-key');
+ requireUser.mockResolvedValue({id:'private-user'});
+ generateContent.mockRejectedValue({status:403,message:'secret-test-key private prompt',stack:'private stack'});
+ const log=vi.spyOn(console,'error').mockImplementation(()=>{});
+ try{
+  const res=response();
+  await gemini({method:'POST',body:{contents:'private prompt'}},res);
+  expect(res.status).toHaveBeenCalledWith(502);
+  const record=JSON.parse(log.mock.calls[0][0]);
+  expect(record).toEqual({event:'gemini_upstream_failure',reference:expect.any(String),providerStatus:403,category:'provider_auth_or_permission'});
+  expect(JSON.stringify(log.mock.calls)).not.toMatch(/secret-test-key|private prompt|private-user|private stack/);
+  expect(res.json).toHaveBeenCalledWith({error:'AI service unavailable.',reference:record.reference});
+ }finally{log.mockRestore();}
+});
